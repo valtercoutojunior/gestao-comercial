@@ -56,14 +56,17 @@ date_default_timezone_set('America/Sao_Paulo');
 //==============================================================================
 // Informações do site =========================================================
 //==============================================================================
-define('SITE_NOME', (string) env('SITE_NOME', 'Meu Blog'));
-define('SITE_DESCRICAO', (string) env('SITE_DESCRICAO', 'Blog de desenvolvimento e tecnologia'));
+define('SITE_NOME', (string) env('SITE_NOME', 'Gestão Comercial'));
+define('SITE_DESCRICAO', (string) env('SITE_DESCRICAO', 'Sistema de gestão comercial'));
+
+// Módulos editoriais/blog ocultos por padrão; podem ser reativados via .env.
+define('MODULOS_BLOG_ATIVOS', filter_var(env('MODULOS_BLOG_ATIVOS', false), FILTER_VALIDATE_BOOLEAN));
 
 //==============================================================================
 //Definições de Url's ==========================================================
 //==============================================================================
 define('URL_PRODUCAO', (string) env('URL_PRODUCAO', 'https://www.seu-dominio.com.br'));
-define('URL_DESENVOLVIMENTO', (string) env('URL_DESENVOLVIMENTO', 'http://localhost/meu-blog'));
+define('URL_DESENVOLVIMENTO', (string) env('URL_DESENVOLVIMENTO', 'http://localhost/gestao-comercial'));
 
 //==============================================================================
 // Caminho base da aplicação (subdiretório na URL), ex.: /meu-blog =============

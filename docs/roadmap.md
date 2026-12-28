@@ -37,24 +37,51 @@ Status: **Pendente**
 
 ## Etapa 3 — Modelagem e migrations do banco comercial
 
-Status: **Pendente**
+Status: **Em andamento** (Fase 3 — cadastros básicos concluída em 27/12/2026;
+modelagem completa e migrations `0019`–`0029` criadas em 27/12/2026; `0019` e
+`0030` aplicadas em 28/12/2026; `0020`–`0029` aguardando execução)
 
-- Definir entidades, atributos, índices e relacionamentos.
-- Criar migrations numeradas em `migrations/arquivos/` (somente nesta etapa).
-- Registrar novas permissões e níveis comerciais (RBAC reutilizado).
-- Documentar em `docs/banco-de-dados.md`.
+- ~~Cadastros básicos (Fase 3): migration `0018_cadastros_basicos.sql` com
+  `produto_categorias`, `unidades`, `formas_pagamento`, `condicoes_pagamento`
+  e `bancos`, além de 25 permissões vinculadas a `super_administrador` e
+  `administrador`.~~
+- ~~Modelagem completa de clientes, fornecedores, produtos, estoque, compras,
+  orçamentos, vendas, caixa e financeiro em `docs/DER.md`, com regras em
+  `docs/regras-de-negocio.md` e sequência de migrations `0019`–`0029` em
+  `docs/banco-de-dados.md`.~~
+- Pendente: aprovação e execução das migrations `0019`–`0029` criadas em
+  `migrations/arquivos/`.
+- Pendente: aplicar os novos níveis comerciais (RBAC reutilizado) da `0029`.
 
 ## Etapa 4 — Adaptação da base visual, identidade e RBAC
 
-Status: **Pendente**
+Status: **Em andamento** (Fases 1, 2 e 3 concluídas em 27/12/2026)
 
-- Ajustar identidade padrão (nome, descrição, `.env.example`, instalador e
-  seeder) para "Gestão Comercial".
-- Atualizar menus/sidebar e dashboard base para o contexto comercial.
-- Definir papéis comerciais (ex.: gerente, vendedor, estoquista, financeiro).
+- ~~Ocultar módulos editoriais por feature flag sem remover o blog.~~
+- ~~Ajustar identidade padrão (nome, descrição, `.env.example`, seeder,
+  configurações e composer) para "Gestão Comercial".~~
+- ~~Adaptar sidebar e dashboard base para o contexto comercial.~~
+- ~~Permitir papéis comerciais no painel via permissão, preservando o RBAC.~~
+- ~~Fase 3 — Cadastros básicos: CRUDs de categorias de produtos, unidades,
+  formas e condições de pagamento e bancos, com permissões, lixeira, auditoria,
+  sidebar e testes (DT-024).~~
+- ~~Definir papéis comerciais no banco (gerente, vendedor, estoquista,
+  financeiro) em migration autorizada (`0030`).~~
+- Pendente: revisar instalador, README e documentação herdada.
 - Garantir Bootstrap/Font Awesome/Chart.js disponíveis no admin.
 
-## Etapa 5 — Módulo de clientes
+## Etapa 05 — Usuários e Permissões
+
+Status: **Concluída** (28/12/2026)
+
+- Permissões individuais (`conceder`/`negar`) sobre o RBAC existente.
+- Associação de usuários a empresas/filiais e contexto de sessão.
+- Ativação/desativação de usuários e invalidação de sessão de inativos.
+- Papéis comerciais (`gerente`, `vendedor`, `estoquista`, `financeiro`) e
+  catálogo de permissões comerciais.
+- Rotas/views protegidas, auditoria e testes de isolamento.
+
+## Etapa 6 — Módulo de clientes
 
 Status: **Pendente**
 
@@ -62,22 +89,23 @@ Status: **Pendente**
 - Permissões, validações, soft delete, auditoria e testes.
 - Conformidade com LGPD (finalidade, acesso mínimo, auditoria).
 
-## Etapa 6 — Módulo de fornecedores
+## Etapa 7 — Módulo de fornecedores
 
 Status: **Pendente**
 
 - CRUD de fornecedores, contatos e dados comerciais.
 - Permissões, validações, auditoria e testes.
 
-## Etapa 7 — Módulo de produtos e estoque
+## Etapa 8 — Módulo de produtos e estoque
 
-Status: **Pendente**
+Status: **Em implementação parcial**
 
-- CRUD de produtos/serviços, categorias, preços, imagens (Upload existente).
+- ~~CRUD de produtos/serviços, categorias, marcas, subcategorias, preços,
+  imagens múltiplas e histórico de preços (Etapa 06).~~
 - Movimentações de estoque, saldo, estoque mínimo e alertas (notificações).
 - Permissões, auditoria e testes.
 
-## Etapa 8 — Módulo de vendas, orçamentos e pedidos
+## Etapa 9 — Módulo de vendas, orçamentos e pedidos
 
 Status: **Pendente**
 
@@ -85,7 +113,7 @@ Status: **Pendente**
 - Vendas com itens, pagamentos, status e baixa de estoque.
 - Permissões, auditoria, regras de cancelamento/estorno e testes.
 
-## Etapa 9 — Módulo financeiro
+## Etapa 10 — Módulo financeiro
 
 Status: **Pendente**
 
@@ -93,7 +121,7 @@ Status: **Pendente**
 - Fluxo de caixa e conciliação; precisão decimal em valores monetários.
 - Permissões, auditoria e testes.
 
-## Etapa 10 — Relatórios e dashboard comercial
+## Etapa 11 — Relatórios e dashboard comercial
 
 Status: **Pendente**
 
@@ -102,7 +130,7 @@ Status: **Pendente**
 - Exportações (CSV) seguindo padrão existente de auditoria/logs.
 - Testes das consultas e indicadores.
 
-## Etapa 11 — Integrações internas (agenda, notificações, contatos)
+## Etapa 12 — Integrações internas (agenda, notificações, contatos)
 
 Status: **Pendente**
 
@@ -110,7 +138,7 @@ Status: **Pendente**
 - Gerar notificações de estoque baixo, contas a vencer e novas vendas.
 - Avaliar contatos como atendimento/CRM.
 
-## Etapa 12 — Limpeza/desativação dos módulos de blog
+## Etapa 13 — Limpeza/desativação dos módulos de blog
 
 Status: **Pendente**
 
@@ -119,7 +147,7 @@ Status: **Pendente**
 - Só remover ou desativar com autorização expressa, ajustando rotas, menus,
   permissões, views, testes e banco via migration.
 
-## Etapa 13 — Qualidade, segurança e desempenho
+## Etapa 14 — Qualidade, segurança e desempenho
 
 Status: **Pendente**
 
@@ -128,7 +156,7 @@ Status: **Pendente**
 - Revisar logs/auditoria, LGPD, índices e consultas.
 - Validar backup/restauração e ambiente de produção.
 
-## Etapa 14 — Documentação final e deploy
+## Etapa 15 — Documentação final e deploy
 
 Status: **Pendente**
 

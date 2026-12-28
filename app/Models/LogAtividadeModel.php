@@ -29,6 +29,8 @@ class LogAtividadeModel extends Model
         return [
             'id'            => 'int',
             'usuario_id'    => 'int',
+            'empresa_id'    => 'int',
+            'filial_id'     => 'int',
             'entidade_id'   => 'int',
             'detalhes'      => 'json',
             'cadastrado_em' => 'datetime',
@@ -49,12 +51,16 @@ class LogAtividadeModel extends Model
         string $resultado = 'sucesso',
         ?int $usuarioId = null,
         ?string $ip = null,
-        ?string $navegador = null
+        ?string $navegador = null,
+        ?int $empresaId = null,
+        ?int $filialId = null
     ): ?int {
         $modelo = new self();
 
         $modelo->fill([
             'usuario_id'  => $usuarioId,
+            'empresa_id'  => $empresaId,
+            'filial_id'   => $filialId,
             'modulo'      => substr($modulo, 0, 100),
             'ip'          => $ip,
             'navegador'   => $navegador ? substr($navegador, 0, 255) : null,
@@ -149,6 +155,16 @@ class LogAtividadeModel extends Model
         if (!empty($filtros['usuario_id'])) {
             $condicoes[]       = 'la.usuario_id = :usuario_id';
             $params['usuario_id'] = (int) $filtros['usuario_id'];
+        }
+
+        if (!empty($filtros['empresa_id'])) {
+            $condicoes[]       = 'la.empresa_id = :empresa_id';
+            $params['empresa_id'] = (int) $filtros['empresa_id'];
+        }
+
+        if (!empty($filtros['filial_id'])) {
+            $condicoes[]       = 'la.filial_id = :filial_id';
+            $params['filial_id'] = (int) $filtros['filial_id'];
         }
 
         if (!empty($filtros['entidade_id'])) {

@@ -3,11 +3,14 @@
 namespace App\Controllers\Admin;
 
 use App\Controllers\UsuarioController;
+use App\Core\Auditoria;
 use App\Core\Controller;
 use App\Core\Helpers;
 use App\Core\Mensagem;
 use App\Core\Permissoes;
 use App\Core\Sessao;
+use App\Services\AuditoriaService;
+use App\Services\EmpresaContextoService;
 
 class AdminController extends Controller
 {
@@ -37,7 +40,8 @@ class AdminController extends Controller
         if (!$this->usuario || !$this->autorizado()) {
             // Logado, porém sem nível de administrador → área pública do usuário
             if ($this->usuario) {
-                $this->mensagem->aviso('Esta área é restrita a administradores. Você foi direcionado para o seu painel.')->flash();
+                $this->registrarAcessoNegado('painel_admin', ['motivo' => 'sem_permissao_admin']);
+                $this->mensagem->aviso('Esta área é restrita a usuários autorizados. Você foi direcionado para o seu painel.')->flash();
                 Helpers::redirecionar('/painel');
             }
 
@@ -45,6 +49,8 @@ class AdminController extends Controller
             (new Sessao())->limpar('usuarioId');
             Helpers::redirecionar('/admin/login');
         }
+
+        (new EmpresaContextoService())->garantirContexto($this->usuario);
     }
 
 
@@ -56,10 +62,10 @@ class AdminController extends Controller
      */
     private function autorizado(): bool
     {
-        // O painel administrativo é restrito aos níveis Administrador,
-        // SuperAdministrador e Editor (equipe editorial). Quem não tem
-        // nenhum desses níveis é direcionado para o painel do site.
-        if (!Permissoes::ehEquipeEditorial()) {
+        // O painel aceita a equipe editorial e papéis comerciais com
+        // permissões administrativas; cada módulo continua exigindo a sua
+        // permissão específica.
+        if (!Permissoes::podeAcessarAdmin()) {
             return false;
         }
 
@@ -79,6 +85,7 @@ class AdminController extends Controller
     protected function exigirPermissao(string $slug, string $redirecionarPara = '/admin/dashboard'): void
     {
         if (!Permissoes::temPermissao($slug)) {
+            $this->registrarAcessoNegado($slug, ['tipo' => 'permissao', 'exigida' => $slug]);
             (new \App\Core\Mensagem())->erro('Acesso negado.')->flash();
             Helpers::redirecionar($redirecionarPara);
             exit;
@@ -94,10 +101,33 @@ class AdminController extends Controller
     protected function exigirNivel($nivel): void
     {
         if (!Permissoes::temNivel($nivel)) {
+            $this->registrarAcessoNegado((string) $nivel, ['tipo' => 'nivel', 'exigido' => (string) $nivel]);
             (new Mensagem())->erro('Acesso negado.')->flash();
             Helpers::redirecionar('/admin/dashboard');
             exit;
         }
+    }
+
+    /**
+     * Registra tentativa de acesso negado na auditoria e no log de atividade.
+     *
+     * @param array<string, mixed> $detalhes
+     */
+    protected function registrarAcessoNegado(string $alvo, array $detalhes = []): void
+    {
+        $rota = (string) ($_SERVER['REQUEST_URI'] ?? '');
+        $detalhes['rota'] = $rota;
+        $detalhes['alvo'] = $alvo;
+
+        Auditoria::registrar('access_denied', 'permissoes', 0, null, $detalhes);
+        (new AuditoriaService())->registrarNegado(
+            AuditoriaService::MODULO_AUDITORIA,
+            'acesso_negado',
+            'rota',
+            null,
+            $detalhes,
+            isset($this->usuario->id) ? (int) $this->usuario->id : null
+        );
     }
 
     /**

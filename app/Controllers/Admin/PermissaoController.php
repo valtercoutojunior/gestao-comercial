@@ -342,8 +342,10 @@ class PermissaoController extends AdminController
         }
 
         if (Permissoes::temPermissao('permissoes_deletar')) {
-            $acoes .= '<a href="' . Helpers::url("/admin/permissao/deletar/{$permissao->id}") . '" class="btn btn-outline-danger btn-sm" title="Excluir" onclick="return confirm(\'Confirmar exclusão?\')">'
-                . '<i class="fas fa-trash"></i></a>';
+            $acoes .= '<form method="post" action="' . Helpers::url("/admin/permissao/deletar/{$permissao->id}") . '" class="d-inline" onsubmit="return confirm(\'Confirmar exclusão?\')">'
+                . \App\Core\Csrf::campo()
+                . '<button type="submit" class="btn btn-outline-danger btn-sm" title="Excluir">'
+                . '<i class="fas fa-trash"></i></button></form>';
         }
 
         return '<div class="btn-group">' . $acoes . '</div>';

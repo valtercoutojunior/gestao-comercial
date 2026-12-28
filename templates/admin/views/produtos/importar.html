@@ -1,0 +1,80 @@
+{% extends 'layout.html' %}
+
+{% block conteudo %}
+<div class="content-wrapper">
+    {{ flash() | raw }}
+
+    <div class="d-flex flex-wrap justify-content-between align-items-center gap-3 mb-4">
+        <div>
+            <h1 class="h3 mb-0"><i class="bi bi-file-earmark-arrow-up me-2"></i>{{ titulo }}</h1>
+            <p class="text-muted small mb-0">{{ subtitulo }}</p>
+        </div>
+        <div class="d-flex gap-2">
+            <a href="{{ url('/admin/produtos/modelo-csv') }}" class="btn btn-outline-success">
+                <i class="bi bi-download me-1"></i>Baixar modelo CSV
+            </a>
+            <a href="{{ url('/admin/produtos') }}" class="btn btn-outline-secondary">
+                <i class="bi bi-arrow-left me-1"></i>Voltar
+            </a>
+        </div>
+    </div>
+
+    {% if resultado is not null %}
+    <div class="card shadow-sm mb-4">
+        <div class="card-header bg-transparent fw-semibold">Resultado da importação</div>
+        <div class="card-body">
+            <div class="d-flex flex-wrap gap-3 mb-3">
+                <span class="badge bg-success fs-6">{{ resultado.criados }} criado(s)</span>
+                <span class="badge bg-primary fs-6">{{ resultado.atualizados }} atualizado(s)</span>
+                <span class="badge {{ resultado.erros is empty ? 'bg-secondary' : 'bg-danger' }} fs-6">
+                    {{ resultado.erros|length }} erro(s)
+                </span>
+            </div>
+
+            {% if resultado.erros is not empty %}
+            <div class="alert alert-danger mb-0">
+                <ul class="mb-0 small">
+                    {% for erro in resultado.erros %}
+                    <li>{{ erro }}</li>
+                    {% endfor %}
+                </ul>
+            </div>
+            {% else %}
+            <div class="alert alert-success mb-0">
+                Todos os registros foram processados com sucesso!
+            </div>
+            {% endif %}
+        </div>
+    </div>
+    {% endif %}
+
+    <div class="card shadow-sm">
+        <div class="card-body">
+            <form method="post" action="{{ url('/admin/produtos/importar') }}" enctype="multipart/form-data">
+                {{ csrf_field() }}
+
+                <div class="mb-3">
+                    <label for="arquivo_csv" class="form-label fw-semibold">Arquivo CSV (máximo 5 MB)</label>
+                    <input type="file" name="arquivo_csv" id="arquivo_csv" class="form-control" accept=".csv,text/csv" required>
+                    <div class="form-text">
+                        Separador <code>;</code> ou <code>,</code> em UTF-8. Produtos com o mesmo <code>codigo</code> são atualizados automaticamente (com registro no histórico de preços).
+                    </div>
+                </div>
+
+                <div class="mb-3">
+                    <div class="small fw-semibold mb-1">Colunas suportadas:</div>
+                    <div class="d-flex flex-wrap gap-1">
+                        {% for col in cabecalhos %}
+                        <code class="border rounded px-2 py-1 bg-light small">{{ col }}</code>
+                        {% endfor %}
+                    </div>
+                </div>
+
+                <button type="submit" class="btn btn-primary">
+                    <i class="bi bi-upload me-1"></i>Processar importação
+                </button>
+            </form>
+        </div>
+    </div>
+</div>
+{% endblock %}

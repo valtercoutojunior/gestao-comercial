@@ -1,6 +1,6 @@
 {
-    "name": "bebel/meu-blog",
-    "description": "Sistema de blog com PHP 8 e também criado um micro framework usando o padrão de projeto MVC",
+    "name": "gestao/comercial",
+    "description": "Sistema de gestão comercial em PHP 8 com micro framework Bebel (MVC)",
     "type": "project",
     "license": "MIT",
     "autoload": {

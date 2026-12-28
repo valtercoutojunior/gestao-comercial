@@ -69,7 +69,7 @@ class ViaCep
             CURLOPT_RETURNTRANSFER => true,
             CURLOPT_TIMEOUT        => 10,
             CURLOPT_CONNECTTIMEOUT => 5,
-            CURLOPT_USERAGENT      => 'meu-blog',
+            CURLOPT_USERAGENT      => 'gestao-comercial',
             // Ambiente local WAMP sem CA bundle configurado no php.ini
             CURLOPT_SSL_VERIFYPEER => false,
             CURLOPT_SSL_VERIFYHOST => false,

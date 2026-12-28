@@ -2,6 +2,10 @@
 
 namespace App\Controllers\Admin;
 
+use App\Core\Permissoes;
+use App\Models\AgendaModel;
+use App\Models\ContatoModel;
+use App\Models\NotificacaoModel;
 use App\Models\PostModel;
 use App\Models\CategoriaModel;
 use App\Models\TagModel;
@@ -18,12 +22,56 @@ class DashboardController extends AdminController
      */
     public function index(): void
     {
+        if (!defined('MODULOS_BLOG_ATIVOS') || !MODULOS_BLOG_ATIVOS) {
+            echo $this->template->renderizar('dashboard/comercial.html', [
+                'titulo'       => 'Dashboard',
+                'subtitulo'    => 'Panorama inicial do sistema',
+                'indicadores'  => $this->indicadoresBase(),
+            ]);
+            return;
+        }
+
         echo $this->template->renderizar('dashboard/index.html', [
             'titulo'      => 'Dashboard do Painel Admin',
             'subtitulo'   => 'Visão geral do seu blog',
             'estatisticas' => $this->estatisticas(),
             'postsRecentes' => $this->postsRecentes(),
         ]);
+    }
+
+    /**
+     * Indicadores da base administrativa (sem dependências do blog).
+     *
+     * @return array<string, int>
+     */
+    private function indicadoresBase(): array
+    {
+        $indicadores = [];
+        $usuarioId = (int) ($this->usuario->id ?? 0);
+
+        if (Permissoes::temPermissao('usuarios_index')) {
+            $indicadores['usuarios_ativos'] = (new UsuarioModel())->newQuery()
+                ->where('status', 'ativo')
+                ->whereNull('deletado_em')
+                ->count();
+        }
+
+        if (Permissoes::temPermissao('contatos_index')) {
+            $contatos = new ContatoModel();
+            $indicadores['contatos_nao_lidos'] = $contatos->naoLidos();
+            $indicadores['contatos_total'] = $contatos->newQuery()->count();
+        }
+
+        if (Permissoes::temPermissao('notificacoes_index')) {
+            $indicadores['notificacoes_nao_lidas'] = (new NotificacaoModel())->contarNaoLidas($usuarioId);
+        }
+
+        if (Permissoes::temPermissao('agendas_index')) {
+            $contagem = (new AgendaModel())->contarPorStatus($this->usuario);
+            $indicadores['agendas_total'] = array_sum(array_map('intval', $contagem));
+        }
+
+        return $indicadores;
     }
 
     /**

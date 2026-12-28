@@ -1,0 +1,268 @@
+{% extends 'layout.html' %}
+
+{% block conteudo %}
+<div class="content-wrapper">
+    {{ flash() | raw }}
+
+    <div class="d-flex flex-wrap justify-content-between align-items-center gap-3 mb-4">
+        <div class="d-flex align-items-center gap-3">
+            <div class="bg-primary bg-opacity-10 text-primary rounded-circle d-flex align-items-center justify-content-center"
+                style="width: 48px; height: 48px;">
+                <i class="bi bi-box-seam fs-4"></i>
+            </div>
+            <div>
+                <h1 class="h3 mb-0">{{ titulo }}</h1>
+                <p class="text-muted small mb-0">{{ subtitulo }}</p>
+            </div>
+        </div>
+
+        <div class="d-flex flex-wrap gap-2">
+            {% if temPermissao('produtos_exportar') %}
+            <a href="{{ url('/admin/produtos/exportar') }}{{ queryString ? '?' ~ queryString : '' }}"
+                class="btn btn-outline-success">
+                <i class="bi bi-download me-1"></i>Exportar CSV
+            </a>
+            {% endif %}
+            {% if temPermissao('produtos_importar') %}
+            <a href="{{ url('/admin/produtos/importar') }}" class="btn btn-outline-primary">
+                <i class="bi bi-upload me-1"></i>Importar CSV
+            </a>
+            {% endif %}
+            {% if temPermissao('produtos_deletar') %}
+            <a href="{{ url('/admin/produtos/lixeira') }}" class="btn btn-outline-secondary">
+                <i class="bi bi-trash3 me-1"></i>Lixeira
+            </a>
+            {% endif %}
+            {% if temPermissao('produtos_cadastrar') %}
+            <a href="{{ url('/admin/produtos/cadastrar') }}" class="btn btn-primary">
+                <i class="bi bi-plus-lg me-1"></i>Novo produto
+            </a>
+            {% endif %}
+        </div>
+    </div>
+
+    <div class="card shadow-sm mb-4">
+        <div class="card-body">
+            <form method="get" action="{{ url('/admin/produtos') }}" class="row g-2 align-items-end">
+                <div class="col-12 col-md-4 col-lg-3">
+                    <label for="q" class="form-label small fw-semibold mb-1">Pesquisar</label>
+                    <input type="search" name="q" id="q" value="{{ filtros.q }}" class="form-control form-control-sm"
+                        placeholder="Nome, código ou código de barras">
+                </div>
+
+                <div class="col-6 col-md-4 col-lg-2">
+                    <label for="categoria_id" class="form-label small fw-semibold mb-1">Categoria</label>
+                    <select name="categoria_id" id="categoria_id" class="form-select form-select-sm">
+                        <option value="">Todas</option>
+                        {% for cat in categorias %}
+                        <option value="{{ cat.id }}" {% if filtros.categoria_id == cat.id %}selected{% endif %}>
+                            {{ cat.nome_hierarquico }}
+                        </option>
+                        {% endfor %}
+                    </select>
+                </div>
+
+                <div class="col-6 col-md-4 col-lg-2">
+                    <label for="marca_id" class="form-label small fw-semibold mb-1">Marca</label>
+                    <select name="marca_id" id="marca_id" class="form-select form-select-sm">
+                        <option value="">Todas</option>
+                        {% for marca in marcas %}
+                        <option value="{{ marca.id }}" {% if filtros.marca_id == marca.id %}selected{% endif %}>
+                            {{ marca.nome }}
+                        </option>
+                        {% endfor %}
+                    </select>
+                </div>
+
+                <div class="col-6 col-md-3 col-lg-1">
+                    <label for="tipo" class="form-label small fw-semibold mb-1">Tipo</label>
+                    <select name="tipo" id="tipo" class="form-select form-select-sm">
+                        <option value="">Todos</option>
+                        <option value="produto" {% if filtros.tipo == 'produto' %}selected{% endif %}>Produto</option>
+                        <option value="servico" {% if filtros.tipo == 'servico' %}selected{% endif %}>Serviço</option>
+                    </select>
+                </div>
+
+                <div class="col-6 col-md-3 col-lg-1">
+                    <label for="status" class="form-label small fw-semibold mb-1">Status</label>
+                    <select name="status" id="status" class="form-select form-select-sm">
+                        <option value="">Todos</option>
+                        <option value="ativa" {% if filtros.status == 'ativa' %}selected{% endif %}>Ativa</option>
+                        <option value="inativa" {% if filtros.status == 'inativa' %}selected{% endif %}>Inativa</option>
+                    </select>
+                </div>
+
+                <div class="col-6 col-md-3 col-lg-2">
+                    <label for="ordenar" class="form-label small fw-semibold mb-1">Ordenar por</label>
+                    <select name="ordenar" id="ordenar" class="form-select form-select-sm">
+                        <option value="nome_asc" {% if filtros.ordenar == 'nome_asc' %}selected{% endif %}>Nome (A–Z)</option>
+                        <option value="nome_desc" {% if filtros.ordenar == 'nome_desc' %}selected{% endif %}>Nome (Z–A)</option>
+                        <option value="codigo_asc" {% if filtros.ordenar == 'codigo_asc' %}selected{% endif %}>Código</option>
+                        <option value="preco_asc" {% if filtros.ordenar == 'preco_asc' %}selected{% endif %}>Menor preço</option>
+                        <option value="preco_desc" {% if filtros.ordenar == 'preco_desc' %}selected{% endif %}>Maior preço</option>
+                        <option value="recentes" {% if filtros.ordenar == 'recentes' %}selected{% endif %}>Mais recentes</option>
+                    </select>
+                </div>
+
+                <div class="col-6 col-md-3 col-lg-1 d-flex align-items-center">
+                    <div class="form-check mt-3">
+                        <input type="checkbox" class="form-check-input" name="promocao" value="1" id="promocao"
+                            {% if filtros.promocao %}checked{% endif %}>
+                        <label class="form-check-label small" for="promocao">Promoção</label>
+                    </div>
+                </div>
+
+                <div class="col-12 d-flex justify-content-between align-items-center pt-2">
+                    <span class="text-muted small">{{ total }} produto(s) encontrado(s)</span>
+                    <div class="d-flex gap-2">
+                        <a href="{{ url('/admin/produtos') }}" class="btn btn-sm btn-outline-secondary">Limpar</a>
+                        <button type="submit" class="btn btn-sm btn-primary">
+                            <i class="bi bi-funnel me-1"></i>Filtrar
+                        </button>
+                    </div>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <div class="card shadow-sm">
+        <div class="card-body p-0">
+            <div class="table-responsive">
+                <table class="table table-hover align-middle mb-0">
+                    <thead class="table-light">
+                        <tr>
+                            <th style="width: 72px;">Foto</th>
+                            <th>Produto</th>
+                            <th class="d-none d-lg-table-cell">Categoria / Marca</th>
+                            <th class="text-end">Custo</th>
+                            <th class="text-end">Venda</th>
+                            <th class="text-center d-none d-md-table-cell">Est. mín.</th>
+                            <th class="text-center">Status</th>
+                            <th class="text-end">Ações</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        {% for produto in produtos %}
+                        {% set thumbUrl = produto.imagem_miniatura ? url(produto.imagem_miniatura) : (produto.imagem_principal ? url(produto.imagem_principal) : url(placeholder)) %}
+                        <tr>
+                            <td>
+                                <img src="{{ thumbUrl }}" alt="{{ produto.nome }}"
+                                    class="rounded border object-fit-cover bg-light"
+                                    style="width: 52px; height: 52px;" loading="lazy">
+                            </td>
+                            <td>
+                                <div class="fw-semibold">{{ produto.nome }}</div>
+                                <div class="small text-muted">
+                                    <code>{{ produto.codigo }}</code>
+                                    {% if produto.codigo_barras %}
+                                    &middot; <i class="bi bi-upc-scan"></i> {{ produto.codigo_barras }}
+                                    {% endif %}
+                                    &middot; {{ produto.unidade_sigla ?: produto.unidade_nome }}
+                                    {% if produto.tipo == 'servico' %}
+                                    <span class="badge bg-info-subtle text-info-emphasis ms-1">Serviço</span>
+                                    {% endif %}
+                                </div>
+                            </td>
+                            <td class="d-none d-lg-table-cell small">
+                                <div>{{ produto.categoria_completa ?: '—' }}</div>
+                                <div class="text-muted">{{ produto.marca_nome ?: 'Sem marca' }}</div>
+                            </td>
+                            <td class="text-end small text-muted">
+                                R$ {{ produto.preco_custo|number_format(4, ',', '.') }}
+                            </td>
+                            <td class="text-end">
+                                {% if produto.promocao_ativa %}
+                                <div class="small text-decoration-line-through text-muted">
+                                    R$ {{ produto.preco_venda|number_format(2, ',', '.') }}
+                                </div>
+                                <div class="fw-bold text-success">
+                                    R$ {{ produto.preco_promocional|number_format(2, ',', '.') }}
+                                    <span class="badge bg-success-subtle text-success-emphasis ms-1">Promo</span>
+                                </div>
+                                {% else %}
+                                <div class="fw-semibold">R$ {{ produto.preco_venda|number_format(2, ',', '.') }}</div>
+                                {% endif %}
+                            </td>
+                            <td class="text-center d-none d-md-table-cell small">
+                                {{ produto.controla_estoque ? produto.estoque_minimo|number_format(2, ',', '.') : '—' }}
+                            </td>
+                            <td class="text-center">
+                                {% if produto.status == 'ativa' %}
+                                <span class="badge bg-success-subtle text-success-emphasis">Ativa</span>
+                                {% else %}
+                                <span class="badge bg-secondary-subtle text-secondary-emphasis">Inativa</span>
+                                {% endif %}
+                            </td>
+                            <td class="text-end text-nowrap">
+                                {% if temPermissao('produtos_detalhes') %}
+                                <a href="{{ url('/admin/produtos/detalhes/' ~ produto.id) }}"
+                                    class="btn btn-sm btn-outline-secondary" title="Detalhes">
+                                    <i class="bi bi-eye"></i>
+                                </a>
+                                {% endif %}
+                                {% if temPermissao('produtos_editar') %}
+                                <a href="{{ url('/admin/produtos/editar/' ~ produto.id) }}"
+                                    class="btn btn-sm btn-outline-primary" title="Editar">
+                                    <i class="bi bi-pencil"></i>
+                                </a>
+                                <form method="post" action="{{ url('/admin/produtos/alternar-status/' ~ produto.id) }}" class="d-inline">
+                                    {{ csrf_field() }}
+                                    <button type="submit" class="btn btn-sm btn-outline-warning"
+                                        title="{{ produto.status == 'ativa' ? 'Inativar' : 'Ativar' }}">
+                                        <i class="bi {{ produto.status == 'ativa' ? 'bi-toggle-on' : 'bi-toggle-off' }}"></i>
+                                    </button>
+                                </form>
+                                {% endif %}
+                                {% if temPermissao('produtos_deletar') %}
+                                <form method="post" action="{{ url('/admin/produtos/deletar/' ~ produto.id) }}"
+                                    class="d-inline" onsubmit="return confirm('Mover este produto para a lixeira?')">
+                                    {{ csrf_field() }}
+                                    <button type="submit" class="btn btn-sm btn-outline-danger" title="Excluir">
+                                        <i class="bi bi-trash3"></i>
+                                    </button>
+                                </form>
+                                {% endif %}
+                            </td>
+                        </tr>
+                        {% else %}
+                        <tr>
+                            <td colspan="8" class="text-center py-5 text-muted">
+                                <i class="bi bi-box-seam fs-1 d-block mb-2"></i>
+                                Nenhum produto encontrado para os filtros atuais.
+                            </td>
+                        </tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+        </div>
+
+        {% if totalPaginas > 1 %}
+        <div class="card-footer bg-transparent">
+            {% set qs = queryString ? '&' ~ queryString : '' %}
+            <nav aria-label="Paginação de produtos">
+                <ul class="pagination justify-content-center mb-0">
+                    <li class="page-item {{ pagina <= 1 ? 'disabled' : '' }}">
+                        <a class="page-link" href="{{ url('/admin/produtos') }}?pagina={{ pagina - 1 }}{{ qs }}">
+                            <i class="bi bi-chevron-left"></i>
+                        </a>
+                    </li>
+                    {% for p in 1..totalPaginas %}
+                    {% if p == 1 or p == totalPaginas or (p >= pagina - 2 and p <= pagina + 2) %}
+                    <li class="page-item {{ p == pagina ? 'active' : '' }}">
+                        <a class="page-link" href="{{ url('/admin/produtos') }}?pagina={{ p }}{{ qs }}">{{ p }}</a>
+                    </li>
+                    {% endif %}
+                    {% endfor %}
+                    <li class="page-item {{ pagina >= totalPaginas ? 'disabled' : '' }}">
+                        <a class="page-link" href="{{ url('/admin/produtos') }}?pagina={{ pagina + 1 }}{{ qs }}">
+                            <i class="bi bi-chevron-right"></i>
+                        </a>
+                    </li>
+                </ul>
+            </nav>
+        </div>
+        {% endif %}
+    </div>
+</div>
+{% endblock %}

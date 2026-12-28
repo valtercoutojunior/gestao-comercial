@@ -42,15 +42,22 @@ class LoginModel
             return false;
         }
 
-        //Verifica se o usuario já ativou a sua conta
-        if ($usuario->status != 'ativo') {
-            Auditoria::registrar('auth_error', 'usuarios', (int) $usuario->id, null, ['status' => $usuario->status]);
-            $this->mensagem->aviso('Parece que você ainda não ativou sua conta. Verifique sua caixa de e-mail!')->flash();
+        //Verifica se o usuario já ativou a sua conta ou está bloqueado
+        if ($usuario->status !== 'ativo') {
+            Auditoria::registrar('auth_error', 'usuarios', (int) $usuario->id, null, [
+                'email'  => $dados['email'],
+                'status' => $usuario->status,
+                'motivo' => $usuario->status === 'bloqueado' ? 'conta_bloqueada' : 'conta_inativa',
+            ]);
+            $texto = $usuario->status === 'bloqueado'
+                ? 'Sua conta está bloqueada. Entre em contato com o administrador.'
+                : 'Sua conta está inativa ou ainda não foi ativada. Verifique seu e-mail ou contate o administrador.';
+            $this->mensagem->aviso($texto)->flash();
             return false;
         }
 
         // Regenera o ID da sessão para evitar fixação/sequestro de sessão
-        if (session_status() === PHP_SESSION_ACTIVE) {
+        if (session_status() === PHP_SESSION_ACTIVE && !headers_sent()) {
             session_regenerate_id(true);
         }
 

@@ -141,6 +141,41 @@
                 consultarCep(this);
             });
         }
+
+        scope.querySelectorAll('.bloco-empresa').forEach(function (bloco) {
+            if (bloco.dataset.vinculado) {
+                return;
+            }
+            bloco.dataset.vinculado = '1';
+
+            var acessar = bloco.querySelector('.js-empresa-acessar');
+            var todas = bloco.querySelector('.js-empresa-todas-filiais');
+            var filiais = bloco.querySelectorAll('.js-empresa-filial');
+
+            function atualizarEmpresa() {
+                var ativo = acessar && acessar.checked;
+
+                if (todas) {
+                    todas.disabled = !ativo;
+                    if (!ativo) {
+                        todas.checked = false;
+                    }
+                }
+
+                filiais.forEach(function (filial) {
+                    filial.disabled = !ativo || (todas && todas.checked);
+                });
+            }
+
+            if (acessar) {
+                acessar.addEventListener('change', atualizarEmpresa);
+            }
+            if (todas) {
+                todas.addEventListener('change', atualizarEmpresa);
+            }
+
+            atualizarEmpresa();
+        });
     }
 
     window.inicializarFormularioUsuario = inicializar;

@@ -2531,9 +2531,9 @@ class DatabaseSeeder
         $this->mensagem("⚙️ Configurando páginas institucionais e propriedades globais...", "info");
 
         // Páginas
-        $siteNome = trim((string) env('SITE_NOME', 'Meu Blog')) ?: 'Meu Blog';
-        $siteDescricao = trim((string) env('SITE_DESCRICAO', 'Blog de desenvolvimento e tecnologia'))
-            ?: 'Blog de desenvolvimento e tecnologia';
+        $siteNome = trim((string) env('SITE_NOME', 'Gestão Comercial')) ?: 'Gestão Comercial';
+        $siteDescricao = trim((string) env('SITE_DESCRICAO', 'Sistema de gestão comercial'))
+            ?: 'Sistema de gestão comercial';
         $emailContato = trim((string) env('EMAIL_CONTATO', (string) env('EMAIL_REMETENTE', 'contato@seu-dominio.com.br')));
         $emailContato = $emailContato !== '' ? $emailContato : 'contato@seu-dominio.com.br';
 
@@ -2672,7 +2672,7 @@ class DatabaseSeeder
             VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
         ");
 
-        $siteNome = trim((string) env('SITE_NOME', 'Meu Blog')) ?: 'Meu Blog';
+        $siteNome = trim((string) env('SITE_NOME', 'Gestão Comercial')) ?: 'Gestão Comercial';
         $urlProducao = rtrim(trim((string) env('URL_PRODUCAO', 'https://www.seu-dominio.com.br')), '/');
 
         foreach ($posts as $post) {

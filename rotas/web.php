@@ -114,6 +114,7 @@ try {
         //Rotas de dashboard
         Rota::get(BASE_URL_ADMIN . '/dashboard', 'DashboardController@index'); // Dashboard inicial
         Rota::get(BASE_URL_ADMIN . '/dashboard/index', 'DashboardController@index');
+        Rota::post(BASE_URL_ADMIN . '/contexto/trocar', 'ContextoController@trocar'); // Troca de empresa/filial ativa
 
         //Rotas de níveis de acesso
         Rota::get(BASE_URL_ADMIN . '/permissoes', 'PermissaoController@index'); // Listagem de níveis de acesso
@@ -155,6 +156,9 @@ try {
         Rota::get(BASE_URL_ADMIN . '/usuario/editar/{id}', 'UsuarioController@editar'); // Mostrar o formulário de edição de usuário
         Rota::post(BASE_URL_ADMIN . '/usuario/atualizar/{id}', 'UsuarioController@atualizar'); // Processar o formulário de edição de usuário
         Rota::get(BASE_URL_ADMIN . '/usuario/detalhes/{id}', 'UsuarioController@detalhes'); // Mostrar os detalhes de um usuário
+        Rota::post(BASE_URL_ADMIN . '/usuario/alternar-status/{id}', 'UsuarioController@alternarStatus'); // Ativar/desativar usuário
+        Rota::get(BASE_URL_ADMIN . '/usuario/permissoes/{id}', 'UsuarioController@permissoes'); // Permissões individuais do usuário
+        Rota::post(BASE_URL_ADMIN . '/usuario/atualizar-permissoes/{id}', 'UsuarioController@atualizarPermissoes'); // Atualizar permissões individuais
         Rota::get(BASE_URL_ADMIN . '/usuario/lixeira', 'UsuarioController@lixeira'); // Mostrar os usuários na lixeira
         Rota::post(BASE_URL_ADMIN . '/usuario/restaurar/{id}', 'UsuarioController@restaurar'); // Restaurar um usuário da lixeira
         Rota::post(BASE_URL_ADMIN . '/usuario/excluir-permanente/{id}', 'UsuarioController@excluirPermanente'); // Remover definitivamente um usuário
@@ -172,6 +176,50 @@ try {
         Rota::post(BASE_URL_ADMIN . '/categoria/restaurar/{id}', 'CategoriaController@restaurar'); //Restaura uma categoria da lixeira
         Rota::post(BASE_URL_ADMIN . '/categoria/excluir-permanente/{id}', 'CategoriaController@excluirPermanente'); //Remove definitivamente uma categoria
         Rota::post(BASE_URL_ADMIN . '/categoria/deletar/{id}', 'CategoriaController@deletar'); //Deleta uma categoria
+
+        //Rotas dos cadastros basicos comerciais
+        $cadastrosBasicos = [
+            'produto-categorias'  => 'ProdutoCategoriaController',
+            'produto-marcas'      => 'ProdutoMarcaController',
+            'unidades'            => 'UnidadeController',
+            'formas-pagamento'    => 'FormaPagamentoController',
+            'condicoes-pagamento' => 'CondicaoPagamentoController',
+            'bancos'              => 'BancoController',
+        ];
+
+        foreach ($cadastrosBasicos as $segmento => $controller) {
+            $baseCadastro = BASE_URL_ADMIN . '/' . $segmento;
+            Rota::get($baseCadastro, $controller . '@index');
+            Rota::get($baseCadastro . '/cadastrar', $controller . '@cadastrar');
+            Rota::post($baseCadastro . '/armazenar', $controller . '@armazenar');
+            Rota::get($baseCadastro . '/editar/{id}', $controller . '@editar');
+            Rota::post($baseCadastro . '/atualizar/{id}', $controller . '@atualizar');
+            Rota::get($baseCadastro . '/detalhes/{id}', $controller . '@detalhes');
+            Rota::post($baseCadastro . '/deletar/{id}', $controller . '@deletar');
+            Rota::get($baseCadastro . '/lixeira', $controller . '@lixeira');
+            Rota::post($baseCadastro . '/restaurar/{id}', $controller . '@restaurar');
+            Rota::post($baseCadastro . '/excluir-permanente/{id}', $controller . '@excluirPermanente');
+        }
+
+        //Rotas do módulo de produtos
+        Rota::get(BASE_URL_ADMIN . '/produtos', 'ProdutoController@index');
+        Rota::get(BASE_URL_ADMIN . '/produtos/cadastrar', 'ProdutoController@cadastrar');
+        Rota::post(BASE_URL_ADMIN . '/produtos/armazenar', 'ProdutoController@armazenar');
+        Rota::get(BASE_URL_ADMIN . '/produtos/editar/{id}', 'ProdutoController@editar');
+        Rota::post(BASE_URL_ADMIN . '/produtos/atualizar/{id}', 'ProdutoController@atualizar');
+        Rota::get(BASE_URL_ADMIN . '/produtos/detalhes/{id}', 'ProdutoController@detalhes');
+        Rota::post(BASE_URL_ADMIN . '/produtos/alternar-status/{id}', 'ProdutoController@alternarStatus');
+        Rota::post(BASE_URL_ADMIN . '/produtos/deletar/{id}', 'ProdutoController@deletar');
+        Rota::get(BASE_URL_ADMIN . '/produtos/lixeira', 'ProdutoController@lixeira');
+        Rota::post(BASE_URL_ADMIN . '/produtos/restaurar/{id}', 'ProdutoController@restaurar');
+        Rota::post(BASE_URL_ADMIN . '/produtos/excluir-permanente/{id}', 'ProdutoController@excluirPermanente');
+        Rota::post(BASE_URL_ADMIN . '/produtos/{id}/imagens', 'ProdutoController@uploadImagens');
+        Rota::post(BASE_URL_ADMIN . '/produtos/{id}/imagens/{imagemId}/principal', 'ProdutoController@definirImagemPrincipal');
+        Rota::post(BASE_URL_ADMIN . '/produtos/{id}/imagens/{imagemId}/remover', 'ProdutoController@removerImagem');
+        Rota::get(BASE_URL_ADMIN . '/produtos/exportar', 'ProdutoController@exportarCsv');
+        Rota::get(BASE_URL_ADMIN . '/produtos/modelo-csv', 'ProdutoController@modeloCsv');
+        Rota::get(BASE_URL_ADMIN . '/produtos/importar', 'ProdutoController@importarCsvForm');
+        Rota::post(BASE_URL_ADMIN . '/produtos/importar', 'ProdutoController@importarCsv');
 
         //Rotas da agenda administrativa
         Rota::get(BASE_URL_ADMIN . '/agendas', 'AgendaController@index'); // Listagem da agenda

@@ -3,15 +3,18 @@
 namespace App\Controllers\Admin;
 
 use App\Core\Auditoria;
+use App\Core\Csrf;
 use App\Core\Helpers;
 use App\Core\Permissoes;
 use App\Core\Request;
 use App\Core\Sessao;
 use App\Models\AuditoriaModel;
 use App\Models\NivelAcessoModel;
+use App\Models\PermissaoModel;
 use App\Models\UsuarioModel;
 use App\Bibliotecas\Upload;
 use App\Requests\UsuarioRequest;
+use App\Services\EmpresaContextoService;
 
 class UsuarioController extends AdminController
 {
@@ -34,13 +37,14 @@ class UsuarioController extends AdminController
         $porPagina = 12;
 
         $model     = new UsuarioModel();
-        $resultado = $model->buscarParaDatatable($busca, 'nome', 'ASC', ($pagina - 1) * $porPagina, $porPagina);
+        $empresaId = $this->empresaFiltro();
+        $resultado = $model->buscarParaDatatable($busca, 'nome', 'ASC', ($pagina - 1) * $porPagina, $porPagina, $empresaId);
 
         $totalPaginas = max(1, (int) ceil($resultado['filtrados'] / $porPagina));
 
         if ($pagina > $totalPaginas) {
             $pagina    = $totalPaginas;
-            $resultado = $model->buscarParaDatatable($busca, 'nome', 'ASC', ($pagina - 1) * $porPagina, $porPagina);
+            $resultado = $model->buscarParaDatatable($busca, 'nome', 'ASC', ($pagina - 1) * $porPagina, $porPagina, $empresaId);
         }
 
         echo $this->template->renderizar('usuarios/index.html', [
@@ -80,7 +84,7 @@ class UsuarioController extends AdminController
         $colunaOrdenar = $mapaColunas[$colunaIndex] ?? 'nome';
         $direcao       = (isset($_GET['order'][0]['dir']) && strtolower($_GET['order'][0]['dir']) === 'desc') ? 'DESC' : 'ASC';
 
-        $resultado = (new UsuarioModel())->buscarParaDatatable($busca, $colunaOrdenar, $direcao, $inicio, $limite);
+        $resultado = (new UsuarioModel())->buscarParaDatatable($busca, $colunaOrdenar, $direcao, $inicio, $limite, $this->empresaFiltro());
 
         $linhas = array_map(function ($usuario) {
             return [
@@ -166,6 +170,19 @@ class UsuarioController extends AdminController
                 . ' title="Editar" aria-label="Editar"><i class="bi bi-pencil"></i></button>';
         }
 
+        if (Permissoes::temPermissao('usuarios_status') && (int) $usuario->id !== (int) ($this->usuario->id ?? 0)) {
+            $urlStatus = Helpers::url('/admin/usuario/alternar-status/' . $usuario->id);
+            $estaAtivo = ($usuario->status ?? '') === 'ativo';
+            $rotuloStatus = $estaAtivo ? 'Desativar' : 'Ativar';
+            $iconeStatus = $estaAtivo ? 'bi-toggle-on' : 'bi-toggle-off';
+
+            $html .= '<form method="post" action="' . htmlspecialchars($urlStatus, ENT_QUOTES, 'UTF-8') . '" class="d-inline">'
+                . Csrf::campo()
+                . '<button type="submit" class="btn btn-sm btn-outline-warning"'
+                . ' title="' . $rotuloStatus . '" aria-label="' . $rotuloStatus . '">'
+                . '<i class="bi ' . $iconeStatus . '"></i></button></form>';
+        }
+
         if (Permissoes::temPermissao('usuarios_deletar')) {
             $url = Helpers::url('/admin/usuario/deletar/' . $usuario->id);
             $html .= '<button type="button" class="btn btn-sm btn-outline-danger js-usuario-excluir"'
@@ -188,11 +205,11 @@ class UsuarioController extends AdminController
     {
         $this->exigirPermissao('usuarios_cadastrar', '/admin/usuarios');
 
-        $dados = [
+        $dados = array_merge([
             'titulo'             => 'Novo Usuário',
             'subtitulo'          => 'Cadastre um novo usuário do sistema',
             'niveisDisponiveis'  => $this->carregarNiveisDisponiveis(),
-        ];
+        ], $this->carregarEmpresasParaFormulario());
 
         if ($this->requisicaoFragmento($request)) {
             echo $this->template->renderizar('usuarios/_formulario_conteudo.html', $dados);
@@ -248,12 +265,26 @@ class UsuarioController extends AdminController
         }
 
         // Sem nenhum nível marcado o usuário fica sem vínculo (nível nulo).
+        $niveis = $this->filtrarNiveisPermitidos($niveis);
         $usuario->sincronizarNiveis($niveis);
+
+        $empresas = $request->request()->input('empresas', []);
+        if (is_array($empresas) && Permissoes::temPermissao('usuarios_empresas')) {
+            $empresas = $this->mesclarEmpresasNoEscopo($usuario, $empresas);
+            if (!$usuario->sincronizarEmpresas($empresas)) {
+                $this->mensagem->aviso('Usuário criado, mas não foi possível salvar empresas/filiais.')->flash();
+            }
+        } elseif (!Permissoes::ehSuperAdmin() && ($empresaAtual = $this->empresaFiltro()) !== null && $empresaAtual > 0) {
+            $usuario->sincronizarEmpresas([
+                $empresaAtual => ['acessar' => '1', 'todas_filiais' => '0', 'filiais' => []],
+            ]);
+        }
 
         Auditoria::criar('usuarios', (int) $usuario->id, [
             'nome'   => $usuario->nome,
             'email'  => $usuario->email,
             'status' => $usuario->status,
+            'niveis' => $niveis,
         ]);
 
         $this->mensagem->sucesso('Usuário criado com sucesso.')->flash();
@@ -272,19 +303,19 @@ class UsuarioController extends AdminController
 
         $usuario = (new UsuarioModel())->buscarPorId($id);
 
-        if (!$usuario) {
+        if (!$usuario || !$this->podeGerenciarUsuario($usuario)) {
             $this->mensagem->erro('Usuário não encontrado.')->flash();
             Helpers::redirecionar('/admin/usuarios');
             return;
         }
 
-        $dados = [
+        $dados = array_merge([
             'titulo'             => 'Editar Usuário',
             'subtitulo'          => 'Atualize os dados do usuário',
             'usuario'            => $usuario,
             'niveisDisponiveis'  => $this->carregarNiveisDisponiveis(),
             'niveisAtuaisIds'    => $usuario->niveisIds(),
-        ];
+        ], $this->carregarEmpresasParaFormulario($usuario));
 
         if ($this->requisicaoFragmento($request)) {
             echo $this->template->renderizar('usuarios/_formulario_conteudo.html', $dados);
@@ -307,17 +338,24 @@ class UsuarioController extends AdminController
         $model   = new UsuarioModel();
         $usuario = $model->buscarPorId($id);
 
-        if (!$usuario) {
+        if (!$usuario || !$this->podeGerenciarUsuario($usuario)) {
             $this->mensagem->erro('Usuário não encontrado.')->flash();
             Helpers::redirecionar('/admin/usuarios');
             return;
         }
 
+        $antes = [
+            'nome'   => $usuario->nome,
+            'email'  => $usuario->email,
+            'status' => $usuario->status,
+            'niveis' => $usuario->niveisIds(),
+        ];
+
         $dados = $request->validados();
 
         // Os níveis são aplicados somente depois que o usuário é gravado,
         // por isso saem do array de atribuição em massa.
-        $niveis = $dados['niveis'] ?? [];
+        $niveis = $this->filtrarNiveisPermitidos($dados['niveis'] ?? []);
         unset($dados['niveis']);
 
         // O CPF já chega normalizado (somente dígitos) e validado pela regra
@@ -343,8 +381,9 @@ class UsuarioController extends AdminController
         $dados['avatar'] = $caminhoAvatar;
 
         // Senha só é alterada se o campo foi preenchido
-        if (!empty($dados['senha'])) {
-            $dados['senha'] = Helpers::gerarSenha($dados['senha']);            
+        $senhaAlterada = !empty($dados['senha']);
+        if ($senhaAlterada) {
+            $dados['senha'] = Helpers::gerarSenha($dados['senha']);
         } else {
             unset($dados['senha']);
         }
@@ -362,15 +401,25 @@ class UsuarioController extends AdminController
         // Sem nenhum nível marcado o usuário fica sem vínculo (nível nulo).
         $usuario->sincronizarNiveis($niveis);
 
-        Auditoria::atualizar('usuarios', $id, [
+        $empresas = $request->request()->input('empresas', []);
+        if (is_array($empresas) && Permissoes::temPermissao('usuarios_empresas')) {
+            $empresas = $this->mesclarEmpresasNoEscopo($usuario, $empresas);
+            if (!$usuario->sincronizarEmpresas($empresas)) {
+                $this->mensagem->aviso('Usuário atualizado, mas não foi possível salvar empresas/filiais.')->flash();
+            }
+        }
+
+        $depois = [
             'nome'   => $usuario->nome,
             'email'  => $usuario->email,
             'status' => $usuario->status,
-        ], [
-            'nome'   => $dados['nome'],
-            'email'  => $dados['email'],
-            'status' => $dados['status'],
-        ]);
+            'niveis' => $niveis,
+        ];
+        if ($senhaAlterada) {
+            $depois['senha_alterada'] = true;
+        }
+
+        Auditoria::atualizar('usuarios', $id, $antes, $depois);
 
         $this->mensagem->sucesso('Usuário atualizado com sucesso.')->flash();
         Helpers::redirecionar('/admin/usuarios');
@@ -386,9 +435,7 @@ class UsuarioController extends AdminController
     {
         $this->exigirPermissao('usuarios_detalhes', '/admin/usuarios');
 
-        $usuario = (new UsuarioModel())->find($id);
-
-        if (!$usuario) {
+        if (!$usuario || !$this->usuarioNoEscopo($usuario)) {
             $this->mensagem->erro('Usuário não encontrado.')->flash();
             Helpers::redirecionar('/admin/usuarios');
             return;
@@ -417,6 +464,8 @@ class UsuarioController extends AdminController
             'usuario'             => $usuario,
             'niveis'              => $usuario->niveis() ?? [],
             'posts'               => $usuario->posts() ?? [],
+            'empresasVinculadas'  => $usuario->empresasVinculadas(),
+            'permissoesIndividuais' => $usuario->permissoesIndividuais(),
             'timelineAuditoria'   => $timelineAuditoria,
             'totalAcoesAuditoria' => $totalAcoesAuditoria,
         ];
@@ -427,6 +476,101 @@ class UsuarioController extends AdminController
         }
 
         echo $this->template->renderizar('usuarios/detalhes.html', $dados);
+    }
+
+    public function alternarStatus(int $id): void
+    {
+        $this->exigirPermissao('usuarios_status', '/admin/usuarios');
+
+        if ($id === (int) $this->usuario->id) {
+            $this->mensagem->erro('Você não pode alterar o status da sua própria conta por aqui.')->flash();
+            Helpers::redirecionar('/admin/usuarios');
+            return;
+        }
+
+        $model = new UsuarioModel();
+        $usuario = $model->buscarPorId($id);
+
+        if (!$usuario || !$this->podeGerenciarUsuario($usuario)) {
+            $this->mensagem->erro('Usuário não encontrado.')->flash();
+            Helpers::redirecionar('/admin/usuarios');
+            return;
+        }
+
+        $statusAnterior = $usuario->status;
+        $novoStatus = $model->alternarStatus($id);
+
+        if ($novoStatus === null) {
+            $this->mensagem->erro('Erro ao alterar status do usuário.')->flash();
+            Helpers::redirecionar('/admin/usuarios');
+            return;
+        }
+
+        Auditoria::atualizar('usuarios', $id, ['status' => $statusAnterior], ['status' => $novoStatus]);
+        $this->mensagem->sucesso('Status do usuário atualizado com sucesso.')->flash();
+        Helpers::redirecionar('/admin/usuarios');
+    }
+
+    public function permissoes(Request $request, int $id): void
+    {
+        $this->exigirPermissao('usuarios_permissoes', '/admin/usuarios');
+
+        $usuario = (new UsuarioModel())->buscarPorId($id);
+
+        if (!$usuario || !$this->podeGerenciarUsuario($usuario)) {
+            $this->mensagem->erro('Usuário não encontrado.')->flash();
+            Helpers::redirecionar('/admin/usuarios');
+            return;
+        }
+
+        $dados = [
+            'titulo'    => 'Permissões Individuais',
+            'subtitulo' => 'Conceda ou negue permissões específicas para ' . $usuario->nome,
+            'usuario'   => $usuario,
+            'permissoes_grupos' => $this->carregarPermissoesIndividuais($usuario),
+        ];
+
+        if ($this->requisicaoFragmento($request)) {
+            echo $this->template->renderizar('usuarios/_permissoes_conteudo.html', $dados);
+            return;
+        }
+
+        echo $this->template->renderizar('usuarios/permissoes.html', $dados);
+    }
+
+    public function atualizarPermissoes(int $id): void
+    {
+        $this->exigirPermissao('usuarios_permissoes', '/admin/usuarios');
+
+        $usuario = (new UsuarioModel())->buscarPorId($id);
+
+        if (!$usuario || !$this->podeGerenciarUsuario($usuario)) {
+            $this->mensagem->erro('Usuário não encontrado.')->flash();
+            Helpers::redirecionar('/admin/usuarios');
+            return;
+        }
+
+        $antes = $usuario->permissoesIndividuaisMap();
+        $dados = filter_input_array(INPUT_POST, FILTER_UNSAFE_RAW) ?: [];
+        $mapa = [];
+
+        foreach ((array) ($dados['permissoes_individuais'] ?? []) as $permissaoId => $tipo) {
+            $permissaoId = (int) $permissaoId;
+
+            if ($permissaoId > 0 && in_array($tipo, ['conceder', 'negar'], true)) {
+                $mapa[$permissaoId] = $tipo;
+            }
+        }
+
+        if (!$usuario->sincronizarPermissoesIndividuais($mapa)) {
+            $this->mensagem->erro('Erro ao atualizar permissões individuais.')->flash();
+            Helpers::redirecionar('/admin/usuario/permissoes/' . $id);
+            return;
+        }
+
+        Auditoria::registrar('update', 'usuario_permissoes', $id, ['permissoes' => $antes], ['permissoes' => $mapa]);
+        $this->mensagem->sucesso('Permissões individuais atualizadas com sucesso.')->flash();
+        Helpers::redirecionar('/admin/usuario/permissoes/' . $id);
     }
 
     /**
@@ -447,18 +591,18 @@ class UsuarioController extends AdminController
         }
 
         $model = new UsuarioModel();
+        $alvo = $model->buscarPorId($id);
 
-        if (!$model->buscarPorId($id)) {
+        if (!$alvo || !$this->podeGerenciarUsuario($alvo)) {
             $this->mensagem->erro('Usuário não encontrado.')->flash();
             Helpers::redirecionar('/admin/usuarios');
             return;
         }
 
         if ($model->moverParaLixeira($id)) {
-            $usuarioDeletado = $model->buscar('id = :id', "id={$id}")->resultado();
             Auditoria::excluir('usuarios', $id, [
-                'nome'  => $usuarioDeletado->nome ?? null,
-                'email' => $usuarioDeletado->email ?? null,
+                'nome'  => $alvo->nome ?? null,
+                'email' => $alvo->email ?? null,
             ]);
             $this->mensagem->sucesso('Usuário movido para a lixeira.')->flash();
         } else {
@@ -496,7 +640,16 @@ class UsuarioController extends AdminController
     {
         $this->exigirPermissao('usuarios_deletar', '/admin/usuarios');
 
-        if ((new UsuarioModel())->restaurar($id)) {
+        $model = new UsuarioModel();
+        $alvo = $model->find($id);
+
+        if (!$alvo || !$this->podeGerenciarUsuario($alvo)) {
+            $this->mensagem->erro('Usuário não encontrado.')->flash();
+            Helpers::redirecionar('/admin/usuario/lixeira');
+            return;
+        }
+
+        if ($model->restaurar($id)) {
             Auditoria::registrar('restore', 'usuarios', $id);
             $this->mensagem->sucesso('Usuário restaurado com sucesso.')->flash();
         } else {
@@ -516,8 +669,27 @@ class UsuarioController extends AdminController
     {
         $this->exigirPermissao('usuarios_deletar', '/admin/usuarios');
 
-        if ((new UsuarioModel())->excluirPermanente($id)) {
-            Auditoria::excluir('usuarios', $id, ['permanente' => true]);
+        if ($id === (int) $this->usuario->id) {
+            $this->mensagem->erro('Você não pode excluir a sua própria conta por aqui.')->flash();
+            Helpers::redirecionar('/admin/usuario/lixeira');
+            return;
+        }
+
+        $model = new UsuarioModel();
+        $alvo = $model->find($id);
+
+        if (!$alvo || !$this->podeGerenciarUsuario($alvo)) {
+            $this->mensagem->erro('Usuário não encontrado.')->flash();
+            Helpers::redirecionar('/admin/usuario/lixeira');
+            return;
+        }
+
+        if ($model->excluirPermanente($id)) {
+            Auditoria::excluir('usuarios', $id, [
+                'permanente' => true,
+                'nome'       => $alvo->nome ?? null,
+                'email'      => $alvo->email ?? null,
+            ]);
             $this->mensagem->sucesso('Usuário excluído permanentemente.')->flash();
         } else {
             $this->mensagem->erro('Erro ao excluir usuário permanentemente.')->flash();
@@ -589,6 +761,183 @@ class UsuarioController extends AdminController
         return $valor === '' ? null : $valor;
     }
 
+    private function carregarEmpresasParaFormulario(?UsuarioModel $usuario = null): array
+    {
+        $servico = new EmpresaContextoService();
+        $empresas = Permissoes::ehSuperAdmin()
+            ? $servico->listarEmpresasAtivas()
+            : $servico->empresasDoUsuario($this->usuario);
+        $vinculadas = [];
+        $filiaisPorEmpresa = [];
+
+        foreach ($empresas as $empresa) {
+            $empresaId = (int) $empresa->id;
+            $filiaisPorEmpresa[$empresaId] = Permissoes::ehSuperAdmin()
+                ? $servico->listarFiliaisAtivas($empresaId)
+                : $servico->filiaisDoUsuario($this->usuario, $empresaId);
+        }
+
+        if ($usuario) {
+            foreach ($usuario->empresasVinculadas() as $vinculo) {
+                $empresaId = (int) $vinculo->empresa_id;
+                $vinculadas[$empresaId] = [
+                    'acesso_todas_filiais' => (bool) $vinculo->acesso_todas_filiais,
+                    'filiais' => $usuario->filiaisVinculadas($empresaId),
+                ];
+            }
+        }
+
+        return [
+            'empresasDisponiveis' => $empresas,
+            'empresasVinculadas'  => $vinculadas,
+            'filiaisPorEmpresa'   => $filiaisPorEmpresa,
+        ];
+    }
+
+    private function empresaFiltro(): ?int
+    {
+        if (Permissoes::ehSuperAdmin()) {
+            return null;
+        }
+
+        return (new EmpresaContextoService())->empresaAtual() ?? -1;
+    }
+
+    private function usuarioNoEscopo(UsuarioModel $alvo): bool
+    {
+        $empresaId = $this->empresaFiltro();
+
+        if ($empresaId === null) {
+            return true;
+        }
+
+        return $empresaId > 0 && $alvo->pertenceAEmpresa($empresaId);
+    }
+
+    private function podeGerenciarUsuario(UsuarioModel $alvo): bool
+    {
+        if (Permissoes::ehSuperAdmin()) {
+            return true;
+        }
+
+        if ($alvo->isSuperAdmin()) {
+            return false;
+        }
+
+        return $this->usuarioNoEscopo($alvo);
+    }
+
+    /**
+     * Impede que um não-superadministrador atribua o nível super_administrador.
+     *
+     * @param array<int, mixed> $nivelIds
+     * @return int[]
+     */
+    private function filtrarNiveisPermitidos(array $nivelIds): array
+    {
+        $ids = array_values(array_unique(array_filter(
+            array_map('intval', $nivelIds),
+            fn($id) => $id > 0
+        )));
+
+        if (Permissoes::ehSuperAdmin() || $ids === []) {
+            return $ids;
+        }
+
+        $super = (new NivelAcessoModel())->buscar("slug = 'super_administrador'")->resultado();
+        $superId = $super ? (int) $super->id : 0;
+
+        if ($superId <= 0) {
+            return $ids;
+        }
+
+        return array_values(array_filter($ids, fn($id) => $id !== $superId));
+    }
+
+    /**
+     * Restringe alterações de empresas/filiais ao escopo do operador e preserva
+     * vínculos do usuário-alvo em empresas fora desse escopo.
+     *
+     * @param array<int|string, mixed> $enviadas
+     * @return array<int, array{acessar: string, todas_filiais: string, filiais: int[]}>
+     */
+    private function mesclarEmpresasNoEscopo(UsuarioModel $alvo, array $enviadas): array
+    {
+        if (Permissoes::ehSuperAdmin()) {
+            return $enviadas;
+        }
+
+        $servico = new EmpresaContextoService();
+        $permitidas = [];
+
+        foreach ($servico->empresasDoUsuario($this->usuario) as $empresa) {
+            $permitidas[(int) $empresa->id] = true;
+        }
+
+        $resultado = [];
+
+        if ($alvo->id) {
+            foreach ($alvo->empresasVinculadas() as $vinculo) {
+                $empresaId = (int) $vinculo->empresa_id;
+                if (!isset($permitidas[$empresaId])) {
+                    $resultado[$empresaId] = [
+                        'acessar'       => '1',
+                        'todas_filiais' => $vinculo->acesso_todas_filiais ? '1' : '0',
+                        'filiais'       => $alvo->filiaisVinculadas($empresaId),
+                    ];
+                }
+            }
+        }
+
+        foreach ($enviadas as $empresaId => $config) {
+            $empresaId = (int) $empresaId;
+            if (!isset($permitidas[$empresaId]) || !is_array($config) || empty($config['acessar'])) {
+                continue;
+            }
+
+            $todas = !empty($config['todas_filiais']) && $servico->acessoTodasFiliais($this->usuario, $empresaId);
+            $filiaisValidas = [];
+
+            if (!$todas) {
+                foreach ((array) ($config['filiais'] ?? []) as $filialId) {
+                    $filialId = (int) $filialId;
+                    if ($filialId > 0 && $servico->podeAcessarFilial($this->usuario, $empresaId, $filialId)) {
+                        $filiaisValidas[] = $filialId;
+                    }
+                }
+            }
+
+            $resultado[$empresaId] = [
+                'acessar'       => '1',
+                'todas_filiais' => $todas ? '1' : '0',
+                'filiais'       => array_values(array_unique($filiaisValidas)),
+            ];
+        }
+
+        return $resultado;
+    }
+
+    private function carregarPermissoesIndividuais(UsuarioModel $usuario): array
+    {
+        $mapa = $usuario->permissoesIndividuaisMap();
+        $grupos = [];
+
+        foreach ((new PermissaoModel())->buscarOrdenadas() as $permissao) {
+            $modulo = trim((string) ($permissao->modulo ?? '')) ?: 'Geral';
+            $id = (int) $permissao->id;
+
+            $grupos[$modulo][] = [
+                'id'        => $id,
+                'nome'      => $permissao->nome,
+                'slug'      => $permissao->slug,
+                'descricao' => $permissao->descricao,
+                'tipo'      => $mapa[$id] ?? '',
+            ];
+        }
+
+        return $grupos;
+    }
+
     /**
      * Retorna os níveis de acesso disponíveis (não deletados) para o multi-select do formulário.
      *
@@ -596,8 +945,12 @@ class UsuarioController extends AdminController
      */
     private function carregarNiveisDisponiveis(): array
     {
+        $condicao = Permissoes::ehSuperAdmin()
+            ? 'deletado_em IS NULL'
+            : "deletado_em IS NULL AND slug != 'super_administrador'";
+
         return (new NivelAcessoModel())
-            ->buscar('deletado_em IS NULL')
+            ->buscar($condicao)
             ->ordenar('nome ASC')
             ->resultado(true) ?? [];
     }

@@ -1,0 +1,55 @@
+{% if permissoes_grupos is empty %}
+<div class="alert alert-info d-flex align-items-center gap-2">
+    <i class="bi bi-info-circle"></i>
+    Nenhuma permissão cadastrada no sistema.
+</div>
+{% else %}
+<form action="{{ url('/admin/usuario/atualizar-permissoes/' ~ usuario.id) }}" method="post">
+    {{ csrf_field() }}
+
+    <div class="alert alert-light border small mb-3">
+        <i class="bi bi-info-circle me-1"></i>
+        Permissões individuais prevalecem sobre as permissões dos níveis:
+        <strong>Conceder</strong> adiciona a permissão e <strong>Negar</strong> remove.
+    </div>
+
+    <div class="row g-4">
+        {% for modulo, permissoes in permissoes_grupos %}
+        <div class="col-12 col-lg-6">
+            <div class="card shadow-sm h-100">
+                <div class="card-header bg-light">
+                    <h5 class="mb-0 text-uppercase fw-semibold">
+                        <i class="bi bi-folder text-muted me-1"></i>{{ modulo }}
+                    </h5>
+                </div>
+                <div class="card-body">
+                    {% for permissao in permissoes %}
+                    <div class="mb-3">
+                        <label class="form-label fw-semibold mb-1" for="permissao_{{ permissao.id }}">
+                            {{ permissao.nome }}
+                        </label>
+                        <div class="text-muted small mb-1">{{ permissao.slug }}</div>
+                        <select name="permissoes_individuais[{{ permissao.id }}]"
+                            id="permissao_{{ permissao.id }}" class="form-select form-select-sm">
+                            <option value="" {% if permissao.tipo == '' %}selected{% endif %}>Herdar do nível</option>
+                            <option value="conceder" {% if permissao.tipo == 'conceder' %}selected{% endif %}>Conceder</option>
+                            <option value="negar" {% if permissao.tipo == 'negar' %}selected{% endif %}>Negar</option>
+                        </select>
+                    </div>
+                    {% endfor %}
+                </div>
+            </div>
+        </div>
+        {% endfor %}
+    </div>
+
+    <div class="d-flex justify-content-between align-items-center mt-4">
+        <a href="{{ url('/admin/usuarios') }}" class="btn btn-outline-secondary">
+            <i class="bi bi-arrow-left me-1"></i>Voltar
+        </a>
+        <button type="submit" class="btn btn-primary">
+            <i class="bi bi-check2-circle me-1"></i>Salvar permissões
+        </button>
+    </div>
+</form>
+{% endif %}

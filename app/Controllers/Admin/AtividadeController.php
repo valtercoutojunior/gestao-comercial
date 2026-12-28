@@ -3,8 +3,10 @@
 namespace App\Controllers\Admin;
 
 use App\Core\Helpers;
+use App\Core\Permissoes;
 use App\Models\LogAtividadeModel;
 use App\Models\UsuarioModel;
+use App\Services\EmpresaContextoService;
 
 /**
  * Log geral de atividade do sistema (tabela `logs_atividade`).
@@ -30,6 +32,8 @@ class AtividadeController extends AdminController
         $total    = LogAtividadeModel::contar($filtros);
         $registros = LogAtividadeModel::listar($filtros, $porPagina, $offset);
 
+        $empresaId = $this->empresaFiltro();
+
         echo $this->template->renderizar('atividade/index.html', [
             'titulo'       => 'Log de Atividade',
             'subtitulo'    => 'Ações registradas no sistema, com autor, resultado e detalhes',
@@ -42,7 +46,7 @@ class AtividadeController extends AdminController
             'query'        => $this->queryString($filtros),
             'modulos'      => $this->modulos(),
             'totais'       => LogAtividadeModel::totaisPorModulo(),
-            'usuarios'     => (new UsuarioModel())->buscarAtivos(),
+            'usuarios'     => (new UsuarioModel())->buscarAtivos($empresaId),
         ]);
     }
 
@@ -113,7 +117,7 @@ class AtividadeController extends AdminController
     {
         $busca = trim((string) ($_GET['busca'] ?? ''));
 
-        return [
+        $filtros = [
             'busca'       => $busca,
             'modulo'      => trim((string) ($_GET['modulo'] ?? '')),
             'resultado'   => trim((string) ($_GET['resultado'] ?? '')),
@@ -122,6 +126,22 @@ class AtividadeController extends AdminController
             'data_inicio' => trim((string) ($_GET['data_inicio'] ?? '')),
             'data_fim'    => trim((string) ($_GET['data_fim'] ?? '')),
         ];
+
+        $empresaId = $this->empresaFiltro();
+        if ($empresaId !== null) {
+            $filtros['empresa_id'] = $empresaId;
+        }
+
+        return $filtros;
+    }
+
+    private function empresaFiltro(): ?int
+    {
+        if (Permissoes::ehSuperAdmin()) {
+            return null;
+        }
+
+        return (new EmpresaContextoService())->empresaAtual() ?? -1;
     }
 
     /**

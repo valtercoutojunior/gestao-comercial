@@ -26,7 +26,7 @@ class LoginController extends Controller
 
         // Se o usuário já estiver logado, redireciona para o painel adequado
         if ($usuario) {
-            Helpers::redirecionar(Permissoes::ehAdministrador() ? '/admin/dashboard' : '/painel');
+            Helpers::redirecionar(Permissoes::podeAcessarAdmin() ? '/admin/dashboard' : '/painel');
         }
 
         // Recebe os dados do formulário
@@ -50,16 +50,14 @@ class LoginController extends Controller
                 if ($autenticado) {
                     // Obriga a troca de senha quando a conta foi criada com senha padrão
                     if ((new Sessao())->checar('precisaTrocarSenha')) {
-                        (new Sessao())->limpar('precisaTrocarSenha');
-
-                        // $this->mensagem->aviso('Por segurança, altere sua senha agora.')->flash();
                         $this->mensagem->aviso("Por segurança, altere sua senha agora.")->mensagemJS('top')->flash();
 
-                        Helpers::redirecionar(Permissoes::ehAdministrador() ? '/admin/perfil' : '/painel');
+                        Helpers::redirecionar(Permissoes::podeAcessarAdmin() ? '/admin/perfil' : '/painel/perfil');
                     }
 
-                    // Administradores vão para o painel admin; demais níveis para o painel público
-                    Helpers::redirecionar(Permissoes::ehAdministrador() ? '/admin/dashboard' : '/painel');
+                    // Usuários com acesso administrativo vão para o painel admin;
+                    // demais níveis seguem para o painel público.
+                    Helpers::redirecionar(Permissoes::podeAcessarAdmin() ? '/admin/dashboard' : '/painel');
                 }
 
                 Throttle::registrar('login');
@@ -81,8 +79,12 @@ class LoginController extends Controller
 
         // Instancia da classe Sessao
         $sessao = new Sessao();
-        // Limpa a sessão
-        $sessao->limpar('usuarioId');
+        // Limpa a sessão e o contexto de empresa/filial
+        $sessao
+            ->limpar('usuarioId')
+            ->limpar('precisaTrocarSenha')
+            ->limpar('empresaId')
+            ->limpar('filialId');
         // Apresenta uma mensagem de sucesso
         $this->mensagem->sucesso('Logout realizado com sucesso')->mensagemJS('bottom right')->flash();
 

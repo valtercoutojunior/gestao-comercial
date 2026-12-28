@@ -1,0 +1,21 @@
+# Proteção extra para uploads de produtos
+Options -Indexes
+
+<IfModule mod_php.c>
+    php_flag engine off
+</IfModule>
+<IfModule mod_php8.c>
+    php_flag engine off
+</IfModule>
+
+<FilesMatch "\.(php|php\d|phtml|phar|cgi|pl|py|asp|aspx|jsp|sh|bat|exe|js|html|htm|svg)$">
+    Require all denied
+</FilesMatch>
+
+<FilesMatch "^\.htaccess">
+    Require all denied
+</FilesMatch>
+
+<IfModule mod_headers.c>
+    Header set X-Content-Type-Options "nosniff"
+</IfModule>

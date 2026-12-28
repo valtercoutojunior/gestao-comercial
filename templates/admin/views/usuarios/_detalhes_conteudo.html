@@ -225,7 +225,7 @@
                 </div>
             </div>
 
-            <div class="usuario-info-card">
+            <div class="usuario-info-card mb-3">
                 <div class="usuario-form-secao-titulo"><i class="bi bi-award"></i>Níveis de acesso</div>
 
                 {% if niveis %}
@@ -236,6 +236,58 @@
                 </div>
                 {% else %}
                 <p class="text-muted small mb-0"><i class="bi bi-info-circle me-1"></i>Nenhum nível atribuído</p>
+                {% endif %}
+            </div>
+
+            <div class="usuario-info-card mb-3">
+                <div class="usuario-form-secao-titulo"><i class="bi bi-buildings"></i>Empresas e filiais</div>
+
+                {% if empresasVinculadas %}
+                <div class="d-flex flex-column gap-2">
+                    {% for vinculo in empresasVinculadas %}
+                    <div class="d-flex justify-content-between align-items-center gap-2">
+                        <span>{{ vinculo.nome_fantasia ?: vinculo.razao_social }}</span>
+                        <span class="badge {{ vinculo.acesso_todas_filiais ? 'bg-success' : 'bg-secondary' }}">
+                            {{ vinculo.acesso_todas_filiais ? 'Todas as filiais' : 'Filiais selecionadas' }}
+                        </span>
+                    </div>
+                    {% endfor %}
+                </div>
+                {% else %}
+                <p class="text-muted small mb-0"><i class="bi bi-info-circle me-1"></i>Nenhuma empresa vinculada</p>
+                {% endif %}
+            </div>
+
+            <div class="usuario-info-card">
+                <div class="usuario-form-secao-titulo"><i class="bi bi-key"></i>Permissões individuais</div>
+
+                {% if permissoesIndividuais %}
+                <div class="d-flex flex-wrap gap-2">
+                    {% for permissao in permissoesIndividuais %}
+                    <span class="badge {{ permissao.tipo == 'negar' ? 'bg-danger' : 'bg-success' }}">
+                        {{ permissao.tipo == 'negar' ? 'Negar' : 'Conceder' }}: {{ permissao.nome }}
+                    </span>
+                    {% endfor %}
+                </div>
+                {% else %}
+                <p class="text-muted small mb-0"><i class="bi bi-info-circle me-1"></i>Nenhuma permissão individual</p>
+                {% endif %}
+            </div>
+
+            <div class="d-flex flex-wrap gap-2 mt-3">
+                {% if temPermissao('usuarios_permissoes') %}
+                <a href="{{ url('/admin/usuario/permissoes/' ~ usuario.id) }}" class="btn btn-sm btn-outline-primary">
+                    <i class="bi bi-key me-1"></i>Permissões individuais
+                </a>
+                {% endif %}
+
+                {% if temPermissao('usuarios_status') and usuario.id != usuario().id %}
+                <form method="post" action="{{ url('/admin/usuario/alternar-status/' ~ usuario.id) }}" class="d-inline">
+                    {{ csrf_field() }}
+                    <button type="submit" class="btn btn-sm btn-outline-warning">
+                        <i class="bi bi-toggle-on me-1"></i>{{ usuario.status == 'ativo' ? 'Desativar usuário' : 'Ativar usuário' }}
+                    </button>
+                </form>
                 {% endif %}
             </div>
         </div>

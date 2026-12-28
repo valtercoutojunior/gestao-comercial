@@ -27,7 +27,7 @@ class RegistroController extends Controller
     {
         // Usuário já logado não precisa se cadastrar
         if (UsuarioController::usuario()) {
-            Helpers::redirecionar(Permissoes::ehAdministrador() ? '/admin/dashboard' : '/painel');
+            Helpers::redirecionar(Permissoes::podeAcessarAdmin() ? '/admin/dashboard' : '/painel');
         }
 
         // Processa o envio do formulário

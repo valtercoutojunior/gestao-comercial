@@ -33,7 +33,18 @@ class UsuarioController extends Controller
             return null;
         }
         //Se existir retorna o usuário logado com os seus dados pelo id
-        return (new UsuarioModel())->buscarPorId($sessao->usuarioId);
+        $usuario = (new UsuarioModel())->buscarPorId((int) $sessao->usuarioId);
+
+        if (!$usuario || !$usuario->estaAtivo()) {
+            $sessao
+                ->limpar('usuarioId')
+                ->limpar('precisaTrocarSenha')
+                ->limpar('empresaId')
+                ->limpar('filialId');
+            return null;
+        }
+
+        return $usuario;
     }
 
 

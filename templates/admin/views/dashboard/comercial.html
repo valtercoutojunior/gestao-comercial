@@ -1,0 +1,138 @@
+{% extends 'layout.html' %}
+
+{% block conteudo %}
+
+<!-- Cabeçalho da página -->
+<div class="d-flex flex-wrap align-items-center justify-content-between gap-2 mb-4 sge-animate">
+    <div>
+        <h1 class="h4 mb-1">{{ saudacao() }}, {{ usuario().nome }}!</h1>
+        <nav aria-label="breadcrumb">
+            <ol class="breadcrumb mb-0 small">
+                <li class="breadcrumb-item active" aria-current="page">Dashboard</li>
+            </ol>
+        </nav>
+        <p class="small mb-0 mt-2" style="color: var(--sge-text-muted);">{{ subtitulo }}</p>
+    </div>
+
+    {% if temPermissao('configuracoes_index') %}
+    <div class="d-flex gap-2">
+        <a href="{{ url('/admin/configuracoes') }}" class="btn btn-primary d-flex align-items-center gap-2">
+            <i class="bi bi-sliders"></i><span class="d-none d-sm-inline">Configurações</span>
+        </a>
+    </div>
+    {% endif %}
+</div>
+
+{{ flash() }}
+
+{% if indicadores is not empty %}
+<!-- ===== Indicadores da base administrativa ===== -->
+<div class="row g-3 mb-4">
+    {% if indicadores.usuarios_ativos is defined %}
+    <div class="col-6 col-xl-3">
+        <div class="sge-card sge-kpi sge-animate sge-delay-1 h-100">
+            <div class="sge-kpi-icon sge-soft-primary"><i class="bi bi-people-fill"></i></div>
+            <div class="sge-kpi-value" data-count="{{ indicadores.usuarios_ativos }}">0</div>
+            <div class="sge-kpi-label">Usuários ativos</div>
+            <div class="sge-kpi-trend sge-trend-up"><i class="bi bi-check-circle"></i> cadastrados no sistema</div>
+        </div>
+    </div>
+    {% endif %}
+
+    {% if indicadores.contatos_nao_lidos is defined %}
+    <div class="col-6 col-xl-3">
+        <div class="sge-card sge-kpi sge-animate sge-delay-2 h-100">
+            <div class="sge-kpi-icon sge-soft-warning"><i class="bi bi-envelope-fill"></i></div>
+            <div class="sge-kpi-value" data-count="{{ indicadores.contatos_nao_lidos }}">0</div>
+            <div class="sge-kpi-label">Contatos não lidos</div>
+            <div class="sge-kpi-trend sge-trend-up"><i class="bi bi-inbox"></i> {{ indicadores.contatos_total }} mensagens</div>
+        </div>
+    </div>
+    {% endif %}
+
+    {% if indicadores.notificacoes_nao_lidas is defined %}
+    <div class="col-6 col-xl-3">
+        <div class="sge-card sge-kpi sge-animate sge-delay-3 h-100">
+            <div class="sge-kpi-icon sge-soft-info"><i class="bi bi-bell-fill"></i></div>
+            <div class="sge-kpi-value" data-count="{{ indicadores.notificacoes_nao_lidas }}">0</div>
+            <div class="sge-kpi-label">Notificações não lidas</div>
+            <div class="sge-kpi-trend sge-trend-up"><i class="bi bi-bell"></i> avisos do painel</div>
+        </div>
+    </div>
+    {% endif %}
+
+    {% if indicadores.agendas_total is defined %}
+    <div class="col-6 col-xl-3">
+        <div class="sge-card sge-kpi sge-animate sge-delay-4 h-100">
+            <div class="sge-kpi-icon sge-soft-success"><i class="bi bi-calendar-check-fill"></i></div>
+            <div class="sge-kpi-value" data-count="{{ indicadores.agendas_total }}">0</div>
+            <div class="sge-kpi-label">Compromissos</div>
+            <div class="sge-kpi-trend sge-trend-up"><i class="bi bi-calendar3"></i> na agenda</div>
+        </div>
+    </div>
+    {% endif %}
+</div>
+{% endif %}
+
+<!-- ===== Base administrativa ===== -->
+<div class="row g-3">
+    <div class="col-12 col-xl-7">
+        <div class="sge-card sge-animate h-100">
+            <div class="sge-card-head">
+                <h3>Base administrativa</h3>
+            </div>
+            <div class="sge-card-body">
+                <p class="mb-3">
+                    O painel administrativo está pronto para receber os módulos comerciais nas próximas etapas.
+                    Os módulos editoriais permanecem preservados e podem ser reativados pela configuração
+                    <code>MODULOS_BLOG_ATIVOS</code>.
+                </p>
+                <div class="d-flex flex-wrap gap-2">
+                    <a href="{{ url('/admin/perfil') }}" class="btn btn-outline-primary btn-sm d-flex align-items-center gap-2">
+                        <i class="bi bi-person-circle"></i><span>Meu perfil</span>
+                    </a>
+                    {% if temPermissao('usuarios_index') %}
+                    <a href="{{ url('/admin/usuarios') }}" class="btn btn-outline-primary btn-sm d-flex align-items-center gap-2">
+                        <i class="bi bi-people"></i><span>Usuários</span>
+                    </a>
+                    {% endif %}
+                    {% if temPermissao('auditoria_index') %}
+                    <a href="{{ url('/admin/auditoria') }}" class="btn btn-outline-primary btn-sm d-flex align-items-center gap-2">
+                        <i class="bi bi-shield-check"></i><span>Auditoria</span>
+                    </a>
+                    {% endif %}
+                    {% if temPermissao('configuracoes_index') %}
+                    <a href="{{ url('/admin/configuracoes') }}" class="btn btn-outline-primary btn-sm d-flex align-items-center gap-2">
+                        <i class="bi bi-sliders"></i><span>Configurações</span>
+                    </a>
+                    {% endif %}
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <div class="col-12 col-xl-5">
+        <div class="sge-card sge-animate h-100">
+            <div class="sge-card-head">
+                <h3>Próximas áreas</h3>
+            </div>
+            <div class="sge-card-body">
+                <div class="d-flex flex-wrap gap-2">
+                    <span class="sge-badge sge-soft-primary">Cadastros</span>
+                    <span class="sge-badge sge-soft-primary">Produtos</span>
+                    <span class="sge-badge sge-soft-primary">Clientes</span>
+                    <span class="sge-badge sge-soft-primary">Fornecedores</span>
+                    <span class="sge-badge sge-soft-primary">Estoque</span>
+                    <span class="sge-badge sge-soft-primary">Compras</span>
+                    <span class="sge-badge sge-soft-primary">PDV</span>
+                    <span class="sge-badge sge-soft-primary">Vendas</span>
+                    <span class="sge-badge sge-soft-primary">Caixa</span>
+                    <span class="sge-badge sge-soft-primary">Financeiro</span>
+                    <span class="sge-badge sge-soft-primary">Relatórios</span>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+{% endblock %}

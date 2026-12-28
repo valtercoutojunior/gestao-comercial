@@ -1,8 +1,17 @@
 # Banco de dados
 
 Documento descritivo do esquema atual do **Gestão Comercial** (herdado do
-Bebel). **Nenhuma alteração de banco foi feita nesta etapa.** O esquema contém
-apenas tabelas do framework/blog; ainda não existem tabelas comerciais.
+Bebel). Além das tabelas do framework/blog, a Fase 3 criou os cadastros
+básicos comerciais descritos na seção 6 (migration
+`0018_cadastros_basicos.sql`).
+
+A modelagem completa do domínio comercial (multiempresa, parceiros, produtos,
+estoque, compras, vendas, caixa e financeiro) está proposta em `docs/DER.md` e
+resumida na seção 7. As migrations `0019` (núcleo multiempresa) e `0030`
+(usuários, permissões individuais e papéis comerciais) foram aplicadas no banco
+local; `0021` e `0023`–`0029` permanecem pendentes. O módulo de produtos foi
+complementado pela migration `0031`; o banco local contém as tabelas
+`produtos`, `produto_imagens`, `produto_marcas` e `produto_preco_historico`.
 
 ## 1. Convenções gerais
 
@@ -114,10 +123,16 @@ Arquivos em `migrations/arquivos/` (ordem aplicada):
 - `0015`: status `aprovado`.
 - `0016`: módulo de agenda (`agendas` + permissões).
 - `0017`: módulo de notificações (`notificacoes` + permissões + registros iniciais).
+- `0018`: cadastros básicos comerciais (`produto_categorias`, `unidades`,
+  `formas_pagamento`, `condicoes_pagamento`, `bancos`) e 25 permissões
+  vinculadas a `super_administrador` e `administrador` (aplicada no ambiente
+  local).
 
 As migrations são idempotentes quando possível (uso de `IF NOT EXISTS` e
 verificações via `information_schema`). A `0017` insere notificações de
-exemplo; revisar em etapa de limpeza/seed comercial.
+exemplo; revisar em etapa de limpeza/seed comercial. As migrations `0019`–`0030`
+estão listadas na seção 7.3 e detalhadas em `docs/DER.md`; `0019` e `0030` já
+foram aplicadas no ambiente local.
 
 ## 5. Observações e legado
 
@@ -129,21 +144,100 @@ exemplo; revisar em etapa de limpeza/seed comercial.
   testada em banco limpo e em banco existente.
 - `NivelAcessoModelOld.php` é código legado duplicado (não referenciado nas
   rotas atuais); documentar antes de remover.
-- Não há tabelas comerciais (clientes, fornecedores, produtos, estoque, vendas,
-  financeiro etc.).
+- Ainda não existem tabelas de clientes, fornecedores, produtos, estoque,
+  compras, vendas, caixa, financeiro ou relatórios; essas tabelas estão apenas
+  propostas em `docs/DER.md`.
 
-## 6. Tabelas comerciais previstas (não criadas)
+## 6. Cadastros básicos comerciais (Fase 3 — criados)
 
-Sugestão de escopo para etapas futuras, sujeita a modelagem e autorização:
+Criados pela migration `0018_cadastros_basicos.sql` (aplicada no ambiente
+local):
 
-- `clientes`, `cliente_enderecos`, `cliente_contatos`;
-- `fornecedores`;
-- `produtos`, `produto_categorias`, `produto_imagens`;
-- `estoque_movimentacoes` (entrada, saída, ajuste, devolução);
-- `orcamentos`, `orcamento_itens`;
-- `vendas`, `venda_itens`, `venda_pagamentos`;
-- `formas_pagamento`;
-- `contas_receber`, `contas_pagar` (e parcelas/baixas);
-- novas permissões e níveis comerciais em `permissoes`/`niveis_acesso`.
+| Tabela | Campos principais | Observações |
+| --- | --- | --- |
+| `produto_categorias` | `nome`, `descricao`, `status` | Categorias do catálogo de produtos |
+| `unidades` | `nome`, `sigla`, `descricao`, `status` | Sigla normalizada em maiúsculas na aplicação |
+| `formas_pagamento` | `nome`, `descricao`, `status` | Formas de pagamento |
+| `condicoes_pagamento` | `nome`, `descricao`, `status` | Condições de pagamento |
+| `bancos` | `codigo` (opcional), `nome`, `descricao`, `status` | Código normalizado em maiúsculas |
 
-Nenhuma dessas tabelas deve ser criada sem uma etapa específica e autorizada.
+Todas usam `id`, `cadastrado_em`, `atualizado_em` e `deletado_em` (soft delete),
+com `status ENUM('ativa','inativa')` padrão `ativa` e índices em nome, status e
+`deletado_em`. A unicidade de nome/sigla/código é validada na aplicação e ignora
+registros com `deletado_em` preenchido (não há restrição `UNIQUE` no banco para
+permitir recadastro após a lixeira — DT-024).
+
+A migration também registra 25 permissões (5 por módulo, com slugs
+`produto_categorias_*`, `unidades_*`, `formas_pagamento_*`,
+`condicoes_pagamento_*` e `bancos_*`), vinculadas aos níveis
+`super_administrador` e `administrador`.
+
+A modelagem proposta ajusta três dessas tabelas na migration `0020`:
+`produto_categorias`, `formas_pagamento` e `condicoes_pagamento` passam a ter
+`empresa_id`; `formas_pagamento` recebe `tipo`; `condicoes_pagamento` recebe
+parâmetros de parcelamento. `unidades` e `bancos` permanecem globais.
+
+## 7. Modelo comercial proposto (não aplicado)
+
+O dicionário completo de campos, tipos, PKs, FKs, índices, constraints e
+diagramas está em `docs/DER.md`. Esta seção resume o escopo e a ordem de
+implantação.
+
+### 7.1 Estrutura multiempresa
+
+- `empresas` é a raiz do tenant; `filiais` e `depositos` pertencem à empresa.
+- `usuario_empresas` concede acesso à empresa e `usuario_filiais` restringe
+  filiais (ou `acesso_todas_filiais=1`); `usuarios` e o RBAC continuam globais.
+- `empresa_configuracoes` guarda parâmetros por empresa; `configuracoes`
+  permanece global.
+- `empresa_sequencias` controla a numeração sequencial de documentos por
+  empresa.
+- Tabelas comerciais usam `empresa_id` e FKs compostas `(id, empresa_id)` para
+  impedir referências entre empresas.
+- `auditoria` e `logs_atividade` recebem `empresa_id`/`filial_id` anuláveis
+  para contexto e filtro por tenant.
+
+### 7.2 Catálogo resumido das tabelas propostas
+
+| Domínio | Tabelas propostas |
+| --- | --- |
+| Núcleo | `empresas`, `filiais`, `depositos`, `usuario_empresas`, `usuario_filiais`, `empresa_configuracoes`, `empresa_sequencias` |
+| Parceiros | `clientes`, `cliente_enderecos`, `cliente_contatos`, `fornecedores`, `fornecedor_enderecos`, `fornecedor_contatos` |
+| Produtos | `produtos`, `produto_imagens`, `produto_marcas`, `produto_preco_historico` |
+| Estoque | `estoque_saldos`, `estoque_movimentacoes`, `estoque_transferencias`, `estoque_transferencia_itens` |
+| Financeiro (base) | `financeiro_categorias`, `contas_bancarias`, `conta_bancaria_movimentos` |
+| Caixa | `caixas`, `caixa_movimentos` |
+| Compras | `compras`, `compra_itens`, `compra_recebimentos`, `compra_recebimento_itens` |
+| Orçamentos/vendas | `orcamentos`, `orcamento_itens`, `vendas`, `venda_itens`, `venda_pagamentos`, `venda_devolucoes`, `venda_devolucao_itens` |
+| Financeiro (contas/baixas) | `contas_receber`, `contas_receber_parcelas`, `contas_pagar`, `contas_pagar_parcelas`, `financeiro_baixas`, `financeiro_baixa_itens` |
+
+Resumo das decisões: dinheiro em `DECIMAL(15,2)`, quantidades/custos unitários
+em `DECIMAL(15,4)`, timestamps novos em `DATETIME`, cadastros com lixeira e
+documentos/ledgers sem exclusão física (cancelamento/estorno), ledgers de caixa
+e banco, custo médio ponderado por depósito e resumos financeiros mantidos em
+transação com as baixas. As tabelas de `0019` e `0030` já existem no banco
+local; as demais dependem de `0020`–`0029`.
+
+### 7.3 Sequência de migrations proposta
+
+| Migration | Conteúdo |
+| --- | --- |
+| `0019_nucleo_multiempresa.sql` | Núcleo multiempresa, contexto em auditoria/logs e seed da empresa/filial/depósito padrão |
+| `0020_escopo_empresa_cadastros.sql` | `empresa_id` e novos campos nos cadastros da Fase 3, com backfill |
+| `0021_parceiros_comerciais.sql` | Clientes, fornecedores, endereços e contatos |
+| `0022_produtos.sql` | Produtos e imagens |
+| `0031_produtos_completo.sql` | Subcategorias, marcas, promoção, miniaturas e histórico de preços |
+| `0023_estoque.sql` | Saldos, movimentações e transferências |
+| `0024_financeiro_base.sql` | Categorias financeiras, contas bancárias e movimentos bancários |
+| `0025_caixa.sql` | Sessões de caixa e movimentos de dinheiro |
+| `0026_compras.sql` | Compras, itens, recebimentos e itens de recebimento |
+| `0027_orcamentos_vendas.sql` | Orçamentos, vendas, pagamentos e devoluções |
+| `0028_financeiro_contas_baixas.sql` | Contas a receber/pagar, parcelas, baixas e itens |
+| `0029_papeis_comerciais.sql` | Permissões de relatórios, níveis e vínculos de permissões comerciais propostos |
+| `0030_usuarios_permissoes_empresas.sql` | `usuario_permissoes`, permissões da Etapa 05, catálogo comercial e papéis comerciais |
+
+Cada migration de módulo deve registrar suas permissões no padrão da `0018`.
+A `0019` vincula os administradores existentes à empresa/filial padrão para
+preservar o acesso; a `0020` deve fazer backfill antes de aplicar `NOT NULL`.
+As migrations `0019`, `0020`, `0022`, `0030` e `0031` foram aplicadas no banco
+local. `0021` e `0023`–`0029` permanecem pendentes de aprovação explícita.

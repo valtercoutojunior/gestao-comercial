@@ -19,6 +19,8 @@ class AuditoriaModel extends Model
 
     protected ?array $fillable = [
         'usuario_id',
+        'empresa_id',
+        'filial_id',
         'ip',
         'evento',
         'tabela',
@@ -32,6 +34,8 @@ class AuditoriaModel extends Model
         return [
             'id'            => 'int',
             'usuario_id'    => 'int',
+            'empresa_id'    => 'int',
+            'filial_id'     => 'int',
             'registro_id'   => 'int',
             'antes'         => 'array',
             'depois'        => 'array',
@@ -77,12 +81,16 @@ class AuditoriaModel extends Model
         int $registroId,
         ?string $ip = null,
         ?array $antes = null,
-        ?array $depois = null
+        ?array $depois = null,
+        ?int $empresaId = null,
+        ?int $filialId = null
     ): bool {
         $auditoria = new static();
 
         $auditoria->fill([
             'usuario_id'  => $usuarioId,
+            'empresa_id'  => $empresaId,
+            'filial_id'   => $filialId,
             'ip'          => $ip,
             'evento'      => $evento,
             'tabela'      => $tabela,
@@ -104,7 +112,7 @@ class AuditoriaModel extends Model
      * Consulta agregada — mantida em SQL cru encapsulado por ser um
      * relatório que foge do escopo do Query Builder.
      */
-    public function buscarUsuariosComAuditoria(): array
+    public function buscarUsuariosComAuditoria(?int $empresaId = null): array
     {
         $sql = "
             SELECT
@@ -117,11 +125,22 @@ class AuditoriaModel extends Model
                 MAX(a.cadastrado_em)     AS ultima_acao
             FROM usuarios u
             LEFT JOIN auditoria a ON a.usuario_id = u.id
+        ";
+
+        $params = [];
+
+        if ($empresaId !== null && $empresaId > 0) {
+            $sql .= " INNER JOIN usuario_empresas ue ON ue.usuario_id = u.id AND ue.empresa_id = :empresa_id AND ue.status = 'ativo' ";
+            $params['empresa_id'] = $empresaId;
+        }
+
+        $sql .= "
             GROUP BY u.id, u.nome, u.email, u.avatar, u.status
             ORDER BY ultima_acao DESC, u.nome ASC
         ";
 
-        $stmt  = Conexao::getInstancia()->query($sql);
+        $stmt = Conexao::getInstancia()->prepare($sql);
+        $stmt->execute($params);
         $dados = $stmt->fetchAll(PDO::FETCH_OBJ) ?: [];
 
         foreach ($dados as $usuario) {
@@ -187,23 +206,33 @@ class AuditoriaModel extends Model
      *
      * @return array<int, object>
      */
-    public function buscarTodasParaExportar(?array $usuarioIds = null): array
+    public function buscarTodasParaExportar(?array $usuarioIds = null, ?int $empresaId = null): array
     {
         $sql = "
-            SELECT a.id, u.nome AS usuario_nome, a.ip, a.evento, a.tabela,
+            SELECT a.id, u.nome AS usuario_nome, a.empresa_id, a.filial_id, a.ip, a.evento, a.tabela,
                    a.registro_id, a.antes, a.depois, a.cadastrado_em
             FROM auditoria a
             LEFT JOIN usuarios u ON u.id = a.usuario_id
         ";
 
+        $condicoes = [];
         $params = [];
+
+        if ($empresaId !== null && $empresaId > 0) {
+            $condicoes[] = 'a.empresa_id = ?';
+            $params[] = $empresaId;
+        }
 
         if (!empty($usuarioIds)) {
             $usuarioIds = array_values(array_unique(array_map('intval', $usuarioIds)));
             $marcadores = implode(',', array_fill(0, count($usuarioIds), '?'));
 
-            $sql   .= " WHERE a.usuario_id IN ({$marcadores})";
-            $params = $usuarioIds;
+            $condicoes[] = "a.usuario_id IN ({$marcadores})";
+            $params = array_merge($params, $usuarioIds);
+        }
+
+        if ($condicoes !== []) {
+            $sql .= ' WHERE ' . implode(' AND ', $condicoes);
         }
 
         $sql .= " ORDER BY a.cadastrado_em DESC";
@@ -225,6 +254,15 @@ class AuditoriaModel extends Model
     {
         $tabelas = [
             'usuarios'                 => 'usuário',
+            'usuario_permissoes'       => 'permissões individuais',
+            'usuario_empresas'         => 'empresas e filiais do usuário',
+            'empresas'                 => 'empresa',
+            'filiais'                  => 'filial',
+            'depositos'                => 'depósito',
+            'produto_categorias'       => 'categoria de produto',
+            'produto_marcas'           => 'marca de produto',
+            'produtos'                 => 'produto',
+            'produto_imagens'          => 'imagem de produto',
             'posts'                    => 'post',
             'categorias'               => 'categoria',
             'tags'                     => 'tag',
@@ -239,16 +277,17 @@ class AuditoriaModel extends Model
         $sufixo = $this->sufixoDeRota($acao);
 
         return match ($acao->evento) {
-            'create'     => "Criou {$tabela}" . ($rotulo ? " {$rotulo}" : ''),
-            'update'     => "Atualizou {$tabela}" . ($rotulo ? " {$rotulo}" : ''),
-            'delete'     => "Excluiu {$tabela}" . ($rotulo ? " {$rotulo}" : ''),
-            'restore'    => "Restaurou {$tabela}" . ($rotulo ? " {$rotulo}" : ''),
-            'login'      => 'Fez login no sistema',
-            'logout'     => 'Saiu do sistema',
-            'auth_error' => 'Tentativa de login falhou',
-            'view'       => "Visualizou {$tabela}" . ($rotulo ? " {$rotulo}" : '') . $sufixo,
-            'action'     => "Executou ação em {$tabela}" . ($rotulo ? " {$rotulo}" : '') . $sufixo,
-            default      => ucfirst($acao->evento) . " em {$tabela}",
+            'create'        => "Criou {$tabela}" . ($rotulo ? " {$rotulo}" : ''),
+            'update'        => "Atualizou {$tabela}" . ($rotulo ? " {$rotulo}" : ''),
+            'delete'        => "Excluiu {$tabela}" . ($rotulo ? " {$rotulo}" : ''),
+            'restore'       => "Restaurou {$tabela}" . ($rotulo ? " {$rotulo}" : ''),
+            'login'         => 'Fez login no sistema',
+            'logout'        => 'Saiu do sistema',
+            'auth_error'    => 'Tentativa de login falhou',
+            'access_denied' => "Acesso negado em {$tabela}" . $sufixo,
+            'view'          => "Visualizou {$tabela}" . ($rotulo ? " {$rotulo}" : '') . $sufixo,
+            'action'        => "Executou ação em {$tabela}" . ($rotulo ? " {$rotulo}" : '') . $sufixo,
+            default         => ucfirst($acao->evento) . " em {$tabela}",
         };
     }
 

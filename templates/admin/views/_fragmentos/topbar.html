@@ -21,6 +21,25 @@
 
   <!-- Ações à direita -->
   <div class="sge-topbar-actions">
+    {% set ctx = contextoAtual() %}
+    {% if ctx.empresas is not empty %}
+    <form method="post" action="{{ url('/admin/contexto/trocar') }}" class="d-none d-xl-flex align-items-center gap-2 me-2" aria-label="Selecionar empresa e filial">
+      {{ csrf_field() }}
+      <select name="empresa_id" class="form-select form-select-sm" style="max-width: 180px;" onchange="this.form.submit()" aria-label="Empresa ativa">
+        {% for emp in ctx.empresas %}
+        <option value="{{ emp.id }}" {% if ctx.empresaId == emp.id %}selected{% endif %}>{{ emp.nome_fantasia ?: emp.razao_social }}</option>
+        {% endfor %}
+      </select>
+      {% if ctx.filiais is not empty %}
+      <select name="filial_id" class="form-select form-select-sm" style="max-width: 160px;" onchange="this.form.submit()" aria-label="Filial ativa">
+        {% for fil in ctx.filiais %}
+        <option value="{{ fil.id }}" {% if ctx.filialId == fil.id %}selected{% endif %}>{{ fil.nome }}{% if fil.matriz %} (Matriz){% endif %}</option>
+        {% endfor %}
+      </select>
+      {% endif %}
+    </form>
+    {% endif %}
+
     <!-- Relógio / data em tempo real -->
     <span
       id="liveClock"

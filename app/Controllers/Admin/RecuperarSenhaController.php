@@ -27,7 +27,7 @@ class RecuperarSenhaController extends Controller
     {
         // Usuário já logado não precisa recuperar a senha
         if (UsuarioController::usuario()) {
-            Helpers::redirecionar(Permissoes::ehAdministrador() ? '/admin/dashboard' : '/painel');
+            Helpers::redirecionar(Permissoes::podeAcessarAdmin() ? '/admin/dashboard' : '/painel');
         }
 
         if ($request->request()->isPost()) {

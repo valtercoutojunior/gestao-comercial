@@ -44,6 +44,13 @@ class AuditoriaService
         ?int $usuarioId = null
     ): bool {
         try {
+            $empresaId = isset($_SESSION['empresaId']) && (int) $_SESSION['empresaId'] > 0
+                ? (int) $_SESSION['empresaId']
+                : null;
+            $filialId = isset($_SESSION['filialId']) && (int) $_SESSION['filialId'] > 0
+                ? (int) $_SESSION['filialId']
+                : null;
+
             $id = LogAtividadeModel::registrar(
                 $modulo,
                 $acao,
@@ -53,7 +60,9 @@ class AuditoriaService
                 $resultado,
                 $usuarioId ?? $this->usuarioAtualId(),
                 $this->ip(),
-                $this->navegador()
+                $this->navegador(),
+                $empresaId,
+                $filialId
             );
 
             return $id !== null;

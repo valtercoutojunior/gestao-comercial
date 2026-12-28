@@ -9,8 +9,8 @@ use App\Database\Model;
  *
  * Cada linha é uma configuração `chave`/`valor` agrupada por `grupo`.
  * O grupo `rodape` guarda todo o conteúdo do rodapé do site, o grupo
- * `geral` os dados do blog e o grupo `contato` os dados exibidos na
- * página de contato.
+ * `geral` os dados principais do sistema e o grupo `contato` os dados
+ * exibidos na página de contato.
  *
  * Os valores ficam em cache durante a requisição para não repetir
  * consultas a cada acesso.
@@ -54,7 +54,7 @@ class ConfiguracaoModel extends Model
     public const GRUPOS = [
         'geral' => [
             'rotulo'     => 'Geral',
-            'descricao'  => 'Nome, descrição e dados principais do blog.',
+            'descricao'  => 'Nome, descrição e dados principais do sistema.',
         ],
         'rodape' => [
             'rotulo'     => 'Rodapé',

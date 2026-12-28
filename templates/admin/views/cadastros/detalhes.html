@@ -1,0 +1,63 @@
+{% extends 'layout.html' %}
+
+{% block conteudo %}
+<div class="content-wrapper">
+    {{ flash() | raw }}
+
+    <div class="card col-lg-10 col-xl-8 mx-auto shadow-sm">
+        <div class="card-header d-flex justify-content-between align-items-center pt-4 pb-3 bg-transparent border-0">
+            <div class="d-flex align-items-center gap-3">
+                <div class="bg-primary bg-opacity-10 text-primary rounded-circle d-flex align-items-center justify-content-center"
+                    style="width: 48px; height: 48px;">
+                    <i class="bi {{ cadastro.icone }} fs-4"></i>
+                </div>
+                <div>
+                    <h3 class="card-title mb-0">{{ titulo }}</h3>
+                    <p class="text-muted small mb-0">{{ subtitulo }}</p>
+                </div>
+            </div>
+            <span class="badge {{ registro.status == 'ativa' ? 'bg-success-subtle text-success-emphasis' : 'bg-secondary-subtle text-secondary-emphasis' }}">
+                {{ registro.status == 'ativa' ? 'Ativa' : 'Inativa' }}
+            </span>
+        </div>
+
+        <div class="card-body pt-2">
+            <dl class="row mb-0">
+                <dt class="col-sm-3 text-muted fw-normal">Nome</dt>
+                <dd class="col-sm-9">{{ registro.nome }}</dd>
+
+                {% for campo in cadastro.campos_extras %}
+                <dt class="col-sm-3 text-muted fw-normal">{{ campo.label }}</dt>
+                <dd class="col-sm-9"><code>{{ attribute(registro, campo.nome) ?: '—' }}</code></dd>
+                {% endfor %}
+
+                <dt class="col-sm-3 text-muted fw-normal">Descrição</dt>
+                <dd class="col-sm-9">
+                    {% if registro.descricao %}
+                    <span style="white-space: pre-line;">{{ registro.descricao }}</span>
+                    {% else %}
+                    <span class="text-muted">Não informada</span>
+                    {% endif %}
+                </dd>
+
+                <dt class="col-sm-3 text-muted fw-normal">Cadastrado em</dt>
+                <dd class="col-sm-9">{{ formatarDataPtBr(registro.cadastrado_em) }}</dd>
+
+                <dt class="col-sm-3 text-muted fw-normal">Atualizado em</dt>
+                <dd class="col-sm-9">{{ formatarDataPtBr(registro.atualizado_em) }}</dd>
+            </dl>
+        </div>
+
+        <div class="card-footer d-flex justify-content-between bg-transparent border-0 pb-4">
+            <a href="{{ url(cadastro.rota_base) }}" class="btn btn-outline-secondary">
+                <i class="bi bi-arrow-left me-1"></i>Voltar
+            </a>
+            {% if temPermissao(cadastro.slug_modulo ~ '_editar') %}
+            <a href="{{ url(cadastro.rota_base ~ '/editar/' ~ registro.id) }}" class="btn btn-primary">
+                <i class="bi bi-pencil me-1"></i>Editar
+            </a>
+            {% endif %}
+        </div>
+    </div>
+</div>
+{% endblock %}

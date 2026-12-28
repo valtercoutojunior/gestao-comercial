@@ -32,6 +32,7 @@ class Template
         $this->twig->addGlobal('SITE_DESCRICAO', defined('SITE_DESCRICAO') ? SITE_DESCRICAO : '');
         $this->twig->addGlobal('BASE_URL_SITE', defined('BASE_URL_SITE') ? BASE_URL_SITE : '');
         $this->twig->addGlobal('BASE_URL_ADMIN', defined('BASE_URL_ADMIN') ? BASE_URL_ADMIN : '');
+        $this->twig->addGlobal('MODULOS_BLOG_ATIVOS', defined('MODULOS_BLOG_ATIVOS') && MODULOS_BLOG_ATIVOS);
     }
 
 
@@ -114,6 +115,26 @@ class Template
         $this->twig->addFunction(new \Twig\TwigFunction('flash', fn() => Helpers::flash(), ['is_safe' => ['html']]));
         //Função que verifica se existe uma sessão de usuário ativa
         $this->twig->addFunction(new \Twig\TwigFunction('usuario', fn() => Permissoes::usuario()));
+        // Contexto multiempresa/multifilial da sessão atual
+        $this->twig->addFunction(new \Twig\TwigFunction('contextoAtual', static function (): array {
+            $usuario = Permissoes::usuario();
+            if (!$usuario) {
+                return ['empresaId' => null, 'filialId' => null, 'empresas' => [], 'filiais' => []];
+            }
+
+            $servico = new \App\Services\EmpresaContextoService();
+            $empresaId = $servico->empresaAtual();
+            $filialId = $servico->filialAtual();
+            $empresas = $servico->empresasDoUsuario($usuario);
+            $filiais = $empresaId ? $servico->filiaisDoUsuario($usuario, $empresaId) : [];
+
+            return [
+                'empresaId' => $empresaId,
+                'filialId'  => $filialId,
+                'empresas'  => $empresas,
+                'filiais'   => $filiais,
+            ];
+        }));
 
         //-----------------------------------------------------------------------------------------------------------------------
         // Proteção CSRF: campo oculto pronto para os formulários

@@ -3,8 +3,10 @@
 namespace App\Controllers\Admin;
 
 use App\Core\Helpers;
+use App\Core\Permissoes;
 use App\Models\AuditoriaModel;
 use App\Models\UsuarioModel;
+use App\Services\EmpresaContextoService;
 
 class AuditoriaController extends AdminController
 {
@@ -18,7 +20,8 @@ class AuditoriaController extends AdminController
     {
         $this->exigirPermissao('auditoria_index', '/admin/dashboard');
 
-        $usuarios = (new AuditoriaModel())->buscarUsuariosComAuditoria();
+        $empresaId = $this->empresaFiltro();
+        $usuarios = (new AuditoriaModel())->buscarUsuariosComAuditoria($empresaId);
 
         echo $this->template->renderizar('auditoria/index.html', [
             'titulo'    => 'Auditoria',
@@ -40,7 +43,7 @@ class AuditoriaController extends AdminController
         $model    = new AuditoriaModel();
         $usuario  = (new UsuarioModel())->buscarPorId($id);
 
-        if (!$usuario) {
+        if (!$usuario || !$this->usuarioNoEscopo($usuario)) {
             $this->mensagem->erro('Usuário não encontrado.')->flash();
             Helpers::redirecionar('/admin/auditoria');
             return;
@@ -81,7 +84,7 @@ class AuditoriaController extends AdminController
         $usuarioIds = $usuarioIds ?: null;
 
         $model = new AuditoriaModel();
-        $acoes = $model->buscarTodasParaExportar($usuarioIds);
+        $acoes = $model->buscarTodasParaExportar($usuarioIds, $this->empresaFiltro());
 
         $sufixo = $usuarioIds ? '-selecionados-' . count($acoes) : '';
 
@@ -109,5 +112,25 @@ class AuditoriaController extends AdminController
 
         fclose($saida);
         exit;
+    }
+
+    private function empresaFiltro(): ?int
+    {
+        if (Permissoes::ehSuperAdmin()) {
+            return null;
+        }
+
+        return (new EmpresaContextoService())->empresaAtual() ?? -1;
+    }
+
+    private function usuarioNoEscopo(UsuarioModel $usuario): bool
+    {
+        $empresaId = $this->empresaFiltro();
+
+        if ($empresaId === null) {
+            return true;
+        }
+
+        return $empresaId > 0 && $usuario->pertenceAEmpresa($empresaId);
     }
 }

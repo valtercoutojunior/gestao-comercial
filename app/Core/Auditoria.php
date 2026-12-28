@@ -45,6 +45,13 @@ class Auditoria
         'TagController'          => 'tags',
         'PostTagController'      => 'post_tags',
         'CategoriaController'    => 'categorias',
+        'ProdutoCategoriaController' => 'produto_categorias',
+        'ProdutoMarcaController'     => 'produto_marcas',
+        'ProdutoController'          => 'produtos',
+        'UnidadeController'          => 'unidades',
+        'FormaPagamentoController' => 'formas_pagamento',
+        'CondicaoPagamentoController' => 'condicoes_pagamento',
+        'BancoController'        => 'bancos',
         'AgendaController'       => 'agendas',
         'UsuarioController'      => 'usuarios',
         'PostController'         => 'posts',
@@ -55,10 +62,28 @@ class Auditoria
         'NivelAcessoController'  => 'niveis_acesso',
         'PermissaoController'    => 'permissoes',
         'PerfilController'       => 'usuarios',
+        'ContextoController'     => 'usuario_empresas',
         'LoginController'        => 'usuarios',
         'RegistroController'     => 'usuarios',
         'RecuperarSenhaController' => 'usuarios',
     ];
+
+    /**
+     * Lê empresa_id e filial_id diretamente de $_SESSION sem iniciar sessão.
+     *
+     * @return array{0: ?int, 1: ?int}
+     */
+    private static function contextoAtual(): array
+    {
+        $empresaId = isset($_SESSION['empresaId']) && (int) $_SESSION['empresaId'] > 0
+            ? (int) $_SESSION['empresaId']
+            : null;
+        $filialId = isset($_SESSION['filialId']) && (int) $_SESSION['filialId'] > 0
+            ? (int) $_SESSION['filialId']
+            : null;
+
+        return [$empresaId, $filialId];
+    }
 
     /** Captura o IP real do cliente (inclusive atrás de proxy). */
     public static function ip(): string
@@ -97,6 +122,7 @@ class Auditoria
     {
         try {
             $usuario = UsuarioController::usuario();
+            [$empresaId, $filialId] = self::contextoAtual();
             $ok = (new AuditoriaModel())->registrar(
                 $usuario->id ?? null,
                 $evento,
@@ -104,7 +130,9 @@ class Auditoria
                 $registroId,
                 self::ip(),
                 $antes,
-                $depois
+                $depois,
+                $empresaId,
+                $filialId
             );
 
             if ($ok) {
@@ -156,6 +184,7 @@ class Auditoria
     public static function login(int $usuarioId): bool
     {
         try {
+            [$empresaId, $filialId] = self::contextoAtual();
             $ok = (new AuditoriaModel())->registrar(
                 $usuarioId,
                 'login',
@@ -163,7 +192,9 @@ class Auditoria
                 $usuarioId,
                 self::ip(),
                 null,
-                ['resultado' => 'sucesso']
+                ['resultado' => 'sucesso'],
+                $empresaId,
+                $filialId
             );
 
             if ($ok) {
@@ -181,6 +212,7 @@ class Auditoria
     public static function logout(int $usuarioId): bool
     {
         try {
+            [$empresaId, $filialId] = self::contextoAtual();
             $ok = (new AuditoriaModel())->registrar(
                 $usuarioId,
                 'logout',
@@ -188,7 +220,9 @@ class Auditoria
                 $usuarioId,
                 self::ip(),
                 null,
-                ['resultado' => 'sucesso']
+                ['resultado' => 'sucesso'],
+                $empresaId,
+                $filialId
             );
 
             if ($ok) {

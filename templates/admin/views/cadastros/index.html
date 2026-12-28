@@ -1,0 +1,122 @@
+{% extends 'layout.html' %}
+
+{% block conteudo %}
+<div class="content-wrapper">
+    {{ flash() | raw }}
+
+    <div class="card">
+        <div class="card-header d-flex justify-content-between align-items-center">
+            <div>
+                <h3 class="card-title mb-0">
+                    <i class="bi {{ cadastro.icone }} me-2"></i>{{ titulo }}
+                </h3>
+                <p class="text-muted small mb-0">{{ subtitulo }}</p>
+            </div>
+            <div class="d-flex gap-2">
+                {% if temPermissao(cadastro.slug_modulo ~ '_deletar') %}
+                <a href="{{ url(cadastro.rota_base ~ '/lixeira') }}" class="btn btn-outline-secondary">
+                    <i class="bi bi-trash3 me-1"></i>Lixeira
+                </a>
+                {% endif %}
+                {% if temPermissao(cadastro.slug_modulo ~ '_cadastrar') %}
+                <a href="{{ url(cadastro.rota_base ~ '/cadastrar') }}" class="btn btn-primary">
+                    <i class="bi bi-plus-lg me-1"></i>Novo cadastro
+                </a>
+                {% endif %}
+            </div>
+        </div>
+
+        <div class="card-body">
+            <div class="table-responsive">
+                <table class="table table-striped table-hover align-middle">
+                    <thead>
+                        <tr>
+                            <th>Nome</th>
+                            {% for campo in cadastro.campos_extras %}
+                            <th>{{ campo.label }}</th>
+                            {% endfor %}
+                            <th>Status</th>
+                            <th class="d-none d-lg-table-cell">Cadastrado em</th>
+                            <th class="text-end">Ações</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        {% for registro in registros %}
+                        <tr>
+                            <td>
+                                {% if registro.parent_id is defined and registro.parent_id %}
+                                <span class="text-muted me-1">↳</span>
+                                {% endif %}
+                                <strong>{{ registro.nome }}</strong>
+                                {% if registro.parent_nome is defined and registro.parent_nome %}
+                                <span class="badge bg-info-subtle text-info-emphasis ms-1">Subcategoria</span>
+                                {% endif %}
+                                {% if registro.descricao %}
+                                <div class="text-muted small text-truncate" style="max-width: 420px;">
+                                    {{ registro.descricao }}
+                                </div>
+                                {% endif %}
+                            </td>
+                            {% for campo in cadastro.campos_extras %}
+                            <td>
+                                {% if campo.nome == 'parent_id' %}
+                                {{ registro.parent_nome is defined and registro.parent_nome ? registro.parent_nome : 'Principal' }}
+                                {% else %}
+                                <code>{{ attribute(registro, campo.nome) ?: '—' }}</code>
+                                {% endif %}
+                            </td>
+                            {% endfor %}
+                            <td>
+                                {% if registro.status == 'ativa' %}
+                                <span class="badge bg-success-subtle text-success-emphasis">
+                                    <i class="bi bi-check-circle me-1"></i>Ativa
+                                </span>
+                                {% else %}
+                                <span class="badge bg-secondary-subtle text-secondary-emphasis">
+                                    <i class="bi bi-x-circle me-1"></i>Inativa
+                                </span>
+                                {% endif %}
+                            </td>
+                            <td class="d-none d-lg-table-cell">{{ formatarDataPtBr(registro.cadastrado_em) }}</td>
+                            <td class="text-end text-nowrap">
+                                {% if temPermissao(cadastro.slug_modulo ~ '_detalhes') %}
+                                <a href="{{ url(cadastro.rota_base ~ '/detalhes/' ~ registro.id) }}"
+                                    class="btn btn-sm btn-outline-secondary" title="Detalhes">
+                                    <i class="bi bi-info-circle"></i>
+                                </a>
+                                {% endif %}
+                                {% if temPermissao(cadastro.slug_modulo ~ '_editar') %}
+                                <a href="{{ url(cadastro.rota_base ~ '/editar/' ~ registro.id) }}"
+                                    class="btn btn-sm btn-outline-primary" title="Editar">
+                                    <i class="bi bi-pencil"></i>
+                                </a>
+                                {% endif %}
+                                {% if temPermissao(cadastro.slug_modulo ~ '_deletar') %}
+                                <form method="post"
+                                    action="{{ url(cadastro.rota_base ~ '/deletar/' ~ registro.id) }}"
+                                    class="d-inline"
+                                    onsubmit="return confirm('Mover este registro para a lixeira?')">
+                                    {{ csrf_field() }}
+                                    <button type="submit" class="btn btn-sm btn-outline-danger" title="Excluir">
+                                        <i class="bi bi-trash3"></i>
+                                    </button>
+                                </form>
+                                {% endif %}
+                            </td>
+                        </tr>
+                        {% else %}
+                        <tr>
+                            <td colspan="{{ 4 + cadastro.campos_extras|length }}"
+                                class="text-center py-4 text-muted">
+                                <i class="bi bi-inbox fs-2 d-block mb-2"></i>
+                                Nenhum registro cadastrado ainda.
+                            </td>
+                        </tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}

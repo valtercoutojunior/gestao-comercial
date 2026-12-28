@@ -1,0 +1,97 @@
+{% extends 'layout.html' %}
+
+{% block conteudo %}
+<div class="content-wrapper">
+    {{ flash() | raw }}
+
+    <div class="card col-lg-11 col-xl-10 col-xxl-8 mx-auto shadow-sm">
+        <div class="card-header pt-4 pb-3 bg-transparent border-0">
+            <div class="d-flex align-items-center gap-3">
+                <div class="bg-primary bg-opacity-10 text-primary rounded-circle d-flex align-items-center justify-content-center"
+                    style="width: 48px; height: 48px;">
+                    <i class="bi {{ cadastro.icone }} fs-4"></i>
+                </div>
+                <div>
+                    <h3 class="card-title mb-0">{{ titulo }}</h3>
+                    <p class="text-muted small mb-0">{{ subtitulo }}</p>
+                </div>
+            </div>
+        </div>
+
+        <form method="post" novalidate action="{{ url(acao) }}">
+            {{ csrf_field() }}
+
+            <div class="card-body pt-2">
+                {% if cadastro.campos_extras is not empty %}
+                <div class="row">
+                    {% for campo in cadastro.campos_extras %}
+                    {% set valorExtra = old(campo.nome, registro ? attribute(registro, campo.nome) : '') %}
+                    <div class="{{ campo.tipo == 'select' ? 'col-md-6' : 'col-md-4' }} mb-4">
+                        <label for="{{ campo.nome }}" class="form-label fw-semibold">{{ campo.label }}</label>
+                        {% if campo.tipo == 'select' %}
+                        <select name="{{ campo.nome }}" id="{{ campo.nome }}"
+                            class="{{ classeErro(campo.nome, 'form-select') }}"
+                            {% if campo.obrigatorio %}required{% endif %}>
+                            {% for opValor, opRotulo in campo.opcoes %}
+                            <option value="{{ opValor }}" {% if valorExtra ~ '' == opValor ~ '' %}selected{% endif %}>{{ opRotulo }}</option>
+                            {% endfor %}
+                        </select>
+                        {% else %}
+                        <input type="text" name="{{ campo.nome }}" id="{{ campo.nome }}"
+                            class="{{ classeErro(campo.nome) }}" placeholder="{{ campo.placeholder }}"
+                            maxlength="{{ campo.maxlength }}" value="{{ valorExtra }}"
+                            {% if campo.maiusculo %}style="text-transform: uppercase;"{% endif %}
+                            {% if campo.obrigatorio %}required{% endif %}>
+                        {% endif %}
+                        {{ erro(campo.nome) }}
+                        {% if campo.ajuda %}
+                        <div class="form-text">{{ campo.ajuda }}</div>
+                        {% endif %}
+                    </div>
+                    {% endfor %}
+                </div>
+                {% endif %}
+
+                <div class="row">
+                    <div class="col-md-8 mb-4">
+                        <label for="nome" class="form-label fw-semibold">Nome</label>
+                        <input type="text" name="nome" id="nome" class="{{ classeErro('nome') }}"
+                            placeholder="Informe o nome" maxlength="150"
+                            value="{{ old('nome', registro ? registro.nome : '') }}" autofocus required>
+                        {{ erro('nome') }}
+                    </div>
+
+                    <div class="col-md-4 mb-4">
+                        <label for="status" class="form-label fw-semibold">Status</label>
+                        {% set statusAtual = old('status', registro ? registro.status : 'ativa') %}
+                        <select name="status" id="status" class="{{ classeErro('status', 'form-select') }}">
+                            <option value="ativa" {% if statusAtual == 'ativa' %}selected{% endif %}>Ativa</option>
+                            <option value="inativa" {% if statusAtual == 'inativa' %}selected{% endif %}>Inativa</option>
+                        </select>
+                        {{ erro('status') }}
+                    </div>
+                </div>
+
+                <div class="mb-2">
+                    <label for="descricao" class="form-label fw-semibold">Descrição</label>
+                    <textarea name="descricao" id="descricao" class="{{ classeErro('descricao') }}" maxlength="2000"
+                        placeholder="Informações complementares (opcional)"
+                        style="resize: none; height: 100px;">{{ old('descricao', registro ? registro.descricao : '') }}</textarea>
+                    {{ erro('descricao') }}
+                </div>
+            </div>
+
+            <div class="card-footer bg-transparent border-0 pb-4">
+                <div class="d-flex justify-content-between py-2">
+                    <a href="{{ url(rotaVoltar) }}" class="btn btn-outline-secondary">
+                        <i class="bi bi-arrow-left me-1"></i>Cancelar
+                    </a>
+                    <button class="btn btn-primary px-4" type="submit">
+                        <i class="bi bi-save me-1"></i>Salvar
+                    </button>
+                </div>
+            </div>
+        </form>
+    </div>
+</div>
+{% endblock %}

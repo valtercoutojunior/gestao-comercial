@@ -386,26 +386,26 @@
                         </div>
 
                         <div class="card-footer bg-transparent border-0">
-
                             <div class="d-flex align-items-center gap-3 justify-content-between">
-
                                 <button type="submit" class="btn btn-primary">
                                     <i class="fas fa-upload me-2"></i>Enviar avatar
                                 </button>
-
                                 {% if usuario.avatar %}
-                                <form method="post" action="{{ url('/admin/perfil/avatar/remover') }}"
-                                    onsubmit="return confirm('Remover o avatar atual?')">{{ csrf_field() }}
-                                    <button type="submit" class="btn btn-danger" id="btn-remover-avatar">
-                                        <i class="fas fa-trash me-2"></i>Remover avatar
-                                    </button>
-                                </form>
+                                <button type="submit" form="form-remover-avatar" class="btn btn-danger" id="btn-remover-avatar">
+                                    <i class="fas fa-trash me-2"></i>Remover avatar
+                                </button>
                                 {% endif %}
-
                             </div>
                         </div>
 
                     </form>
+
+                    {% if usuario.avatar %}
+                    <form id="form-remover-avatar" method="post" action="{{ url('/admin/perfil/avatar/remover') }}"
+                        onsubmit="return confirm('Remover o avatar atual?')">
+                        {{ csrf_field() }}
+                    </form>
+                    {% endif %}
 
                 </div>
             </div>
@@ -503,7 +503,7 @@
                                     <!-- Biografia -->
                                     <div class="col-12 mb-3">
                                         <label class="form-label fw-semibold" for="biografia">Biografia</label>
-                                        <textarea class="{{ classeErro('biografia') }}" id="biografia" rows="3"
+                                        <textarea class="{{ classeErro('biografia') }}" name="biografia" id="biografia" rows="3"
                                             maxlength="500" placeholder="Conte um pouco sobre você..."
                                             style="height: 150px; resize: none;">{{ old('biografia', usuario.biografia) }}</textarea>
                                         {{ erro('biografia') }}

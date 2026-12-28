@@ -7,6 +7,26 @@ use App\Controllers\UsuarioController;
 class Permissoes
 {
     /**
+     * Módulos editoriais mantidos isolados até a limpeza autorizada do blog.
+     *
+     * @var string[]
+     */
+    private const MODULOS_EDITORIAIS = [
+        'posts',
+        'categorias',
+        'tags',
+        'post_tags',
+        'carousels',
+        'paginas',
+        'redes_sociais',
+        'menus',
+        'comentarios',
+        'midias',
+        'seo',
+        'newsletter',
+    ];
+
+    /**
      * Retorna o usuário logado (ou null).
      *
      * @return mixed|null
@@ -92,6 +112,75 @@ class Permissoes
     public static function ehEquipeEditorial(): bool
     {
         return self::ehAdministrador() || self::temNivel('editor');
+    }
+
+    /**
+     * Verifica se o usuário pode acessar o painel administrativo.
+     *
+     * Mantém o acesso dos níveis administrativo/editorial e libera papéis
+     * comerciais que possuam ao menos uma permissão de módulo não editorial.
+     * As permissões específicas continuam sendo exigidas por cada controller.
+     */
+    public static function podeAcessarAdmin(mixed $usuario = null): bool
+    {
+        $usuario ??= self::usuario();
+
+        if (!$usuario) {
+            return false;
+        }
+
+        if (method_exists($usuario, 'isSuperAdmin') && $usuario->isSuperAdmin()) {
+            return true;
+        }
+
+        if (
+            method_exists($usuario, 'temNivel')
+            && ($usuario->temNivel('administrador') || $usuario->temNivel('editor'))
+        ) {
+            return true;
+        }
+
+        if (!method_exists($usuario, 'permissoesAgregadas')) {
+            return false;
+        }
+
+        foreach ($usuario->permissoesAgregadas() as $permissao) {
+            $modulo = '';
+            $slug = '';
+
+            if (is_object($permissao)) {
+                $modulo = (string) ($permissao->modulo ?? '');
+                $slug = (string) ($permissao->slug ?? '');
+            } elseif (is_array($permissao)) {
+                $modulo = (string) ($permissao['modulo'] ?? '');
+                $slug = (string) ($permissao['slug'] ?? '');
+            }
+
+            if ($modulo !== '') {
+                if (!in_array($modulo, self::MODULOS_EDITORIAIS, true)) {
+                    return true;
+                }
+
+                continue;
+            }
+
+            if ($slug !== '' && !self::permissaoEditorial($slug)) {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    private static function permissaoEditorial(string $slug): bool
+    {
+        foreach (self::MODULOS_EDITORIAIS as $modulo) {
+            if ($slug === $modulo || str_starts_with($slug, $modulo . '_')) {
+                return true;
+            }
+        }
+
+        return false;
     }
 
     //Verifica se o usuário está logado

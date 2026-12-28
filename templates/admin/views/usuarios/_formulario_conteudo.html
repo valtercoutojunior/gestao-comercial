@@ -216,6 +216,71 @@
         {{ erro('niveis') }}
     </div>
 
+    {% if temPermissao('usuarios_empresas') %}
+    <div class="usuario-form-secao">
+        <div class="usuario-form-secao-titulo"><i class="bi bi-buildings"></i>Empresas e filiais</div>
+
+        {% if empresasDisponiveis is empty %}
+        <p class="text-muted small mb-0">Nenhuma empresa ativa cadastrada.</p>
+        {% else %}
+        <div class="row g-3">
+            {% for empresa in empresasDisponiveis %}
+            {% set vinculo = empresasVinculadas[empresa.id] ?? null %}
+            {% set todasFiliais = vinculo and vinculo.acesso_todas_filiais %}
+            {% set filiaisMarcadas = vinculo ? vinculo.filiais : [] %}
+            <div class="col-12 col-lg-6">
+                <div class="border rounded p-3 h-100 bloco-empresa" data-empresa="{{ empresa.id }}">
+                    <div class="form-check mb-2">
+                        <input class="form-check-input js-empresa-acessar" type="checkbox"
+                            name="empresas[{{ empresa.id }}][acessar]" id="empresa_{{ empresa.id }}"
+                            value="1" {% if vinculo %}checked{% endif %}>
+                        <label class="form-check-label fw-semibold" for="empresa_{{ empresa.id }}">
+                            {{ empresa.nome_fantasia ?: empresa.razao_social }}
+                        </label>
+                    </div>
+
+                    <div class="form-check ms-4 mb-2">
+                        <input class="form-check-input js-empresa-todas-filiais" type="checkbox"
+                            name="empresas[{{ empresa.id }}][todas_filiais]" id="empresa_todas_{{ empresa.id }}"
+                            value="1" {% if todasFiliais %}checked{% endif %}>
+                        <label class="form-check-label small" for="empresa_todas_{{ empresa.id }}">
+                            Acesso a todas as filiais
+                        </label>
+                    </div>
+
+                    <div class="ms-4 filiais-empresa">
+                        {% for filial in filiaisPorEmpresa[empresa.id] ?? [] %}
+                        <div class="form-check">
+                            <input class="form-check-input js-empresa-filial" type="checkbox"
+                                name="empresas[{{ empresa.id }}][filiais][]"
+                                id="filial_{{ empresa.id }}_{{ filial.id }}" value="{{ filial.id }}"
+                                {% if filial.id in filiaisMarcadas %}checked{% endif %}>
+                            <label class="form-check-label small" for="filial_{{ empresa.id }}_{{ filial.id }}">
+                                {{ filial.nome }}{% if filial.matriz %} (Matriz){% endif %}
+                            </label>
+                        </div>
+                        {% else %}
+                        <p class="text-muted small mb-0">Nenhuma filial ativa.</p>
+                        {% endfor %}
+                    </div>
+                </div>
+            </div>
+            {% endfor %}
+        </div>
+        {% endif %}
+    </div>
+    {% endif %}
+
+    {% if editando and temPermissao('usuarios_permissoes') %}
+    <div class="usuario-form-secao">
+        <div class="usuario-form-secao-titulo"><i class="bi bi-key"></i>Permissões individuais</div>
+        <p class="text-muted small mb-2">Conceda ou negue permissões específicas além das herdadas dos níveis de acesso.</p>
+        <a href="{{ url('/admin/usuario/permissoes/' ~ usuario.id) }}" class="btn btn-sm btn-outline-primary">
+            <i class="bi bi-key me-1"></i>Gerenciar permissões individuais
+        </a>
+    </div>
+    {% endif %}
+
     <div class="usuario-form-acoes">
         <a href="{{ url('/admin/usuarios') }}" class="btn btn-outline-secondary">
             <i class="bi bi-arrow-left me-1"></i>Cancelar

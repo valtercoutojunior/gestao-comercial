@@ -1,0 +1,31 @@
+{% extends 'layout.html' %}
+
+{% block conteudo %}
+<div class="content-wrapper">
+    <div class="card col-12">
+        <div class="card-header border-0 bg-transparent">
+            <div class="row align-items-center g-3 pt-3">
+                <div class="col-12 col-lg-8">
+                    <h3 class="card-title mb-1">
+                        <i class="bi bi-key text-primary me-2"></i>
+                        Permissões individuais: <b>{{ usuario.nome }}</b>
+                    </h3>
+                    <p class="text-muted mb-0">
+                        Conceda ou negue permissões específicas para este usuário.
+                    </p>
+                </div>
+                <div class="col-12 col-lg-4 text-lg-end">
+                    <a href="{{ url('/admin/usuario/editar/' ~ usuario.id) }}" class="btn btn-outline-primary btn-sm">
+                        <i class="bi bi-pencil me-1"></i>Editar usuário
+                    </a>
+                </div>
+            </div>
+            {{ flash() | raw }}
+        </div>
+
+        <div class="card-body pt-0">
+            {% include 'usuarios/_permissoes_conteudo.html' %}
+        </div>
+    </div>
+</div>
+{% endblock %}
